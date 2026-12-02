@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { NavLink, useParams, useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import { 
   Save, 
@@ -9,20 +9,84 @@ import {
   MoveUp, 
   MoveDown, 
   Layers, 
-  Globe 
+  Globe,
+  Eye,
+  EyeOff,
+  RotateCcw
 } from 'lucide-react';
+import { HomepageSectionEditor } from '../components/HomepageSectionEditor';
+import { ContactUsBlockEditor } from '../components/ContactUsBlockEditor';
+import { PhotosVideosBlockEditor } from '../components/PhotosVideosBlockEditor';
+import { ConsultationBlockEditor } from '../components/ConsultationBlockEditor';
+import { createDefaultPrivacyPolicyContent } from '../data/privacyPolicyContent';
+import { createDefaultPhotosVideosContent } from '../data/photosVideosContent';
+import { createDefaultConsultationContent } from '../data/consultationContent';
+import { getCurrentUser, isSuperAdmin } from '../utils/auth';
 
 interface Block {
   id: string;
-  type: 'hero' | 'problems' | 'whatIs' | 'whoFor' | 'benefits' | 'process' | 'documents' | 'trust' | 'faqs' | 'moreKeywords' | 'finalCta' | 'cta';
+  type: 'hero' | 'problems' | 'whatIs' | 'whoFor' | 'benefits' | 'process' | 'documents' | 'trust' | 'faqs' | 'moreKeywords' | 'finalCta' | 'cta' | 'coreServices' | 'businessPackages' | 'whyChooseUs' | 'aboutSnapshot' | 'freeTools' | 'reviews' | 'consultationCTA' | 'finalCTA' | 'contactUs' | 'privacyPolicy' | 'photosVideos' | 'consultationPage';
   data: any;
+  visibility?: boolean;
+  order?: number;
 }
 
-import { isSuperAdmin } from '../utils/auth';
+const HOMEPAGE_SECTION_TYPES: Block['type'][] = [
+  'hero',
+  'coreServices',
+  'businessPackages',
+  'whyChooseUs',
+  'aboutSnapshot',
+  'freeTools',
+  'reviews',
+  'consultationCTA',
+  'finalCTA'
+];
+
+const createEmptyHomepageBlocks = (): Block[] => [
+  { id: 'hero', type: 'hero', order: 0, visibility: true, data: { badge: '', heading: '', highlightedText: '', description: '', bulletPoints: [], trustMetrics: [], primaryCtaLabel: '', primaryCtaTarget: '#lead', whatsappCtaLabel: '', whatsappTarget: 'https://wa.me/918169887643', servicesCtaLabel: '', servicesTarget: '#services', imageRef: '', imageAlt: '', videoUrl: '' } },
+  { id: 'core-services', type: 'coreServices', order: 1, visibility: true, data: { heading: '', groups: [] } },
+  { id: 'business-packages', type: 'businessPackages', order: 2, visibility: true, data: { heading: '', description: '', packages: [] } },
+  { id: 'why-choose-us', type: 'whyChooseUs', order: 3, visibility: true, data: { heading: '', description: '', reasons: [], closingStatement: '' } },
+  { id: 'about-snapshot', type: 'aboutSnapshot', order: 4, visibility: true, data: { imageRef: '', imageAlt: '', heading: '', description: '', linkLabel: '', linkTarget: '/about' } },
+  { id: 'free-tools', type: 'freeTools', order: 5, visibility: true, data: { heading: '', description: '', tools: [] } },
+  { id: 'reviews', type: 'reviews', order: 6, visibility: true, data: { rating: 5, ctaText: '', ctaTarget: 'https://wa.me/918169887643', reviews: [] } },
+  { id: 'consultation-cta', type: 'consultationCTA', order: 7, visibility: true, data: { heading: '', description: '', ctaLabel: '' } },
+  { id: 'final-cta', type: 'finalCTA', order: 8, visibility: true, data: { heading: '', description: '', ctaLabel: '' } }
+];
+
+const createEmptyContactUsBlock = (): Block => ({
+  id: 'contact-us-content',
+  type: 'contactUs',
+  visibility: true,
+  order: 0,
+  data: {
+    intro: { badge: '', heading: '', subheading: '', description: '', callCtaLabel: '', whatsappCtaLabel: '' },
+    heroForm: { heading: '', description: '', submitLabel: '' },
+    getInTouch: { heading: '', description: '', closingText: '' },
+    contactDetails: { heading: '', addressLabel: '', phoneLabel: '', emailLabel: '', hoursLabel: '', officeHours: '' },
+    map: { heading: '', description: '', embedUrl: '', linkLabel: '', directionsUrl: '' },
+    quickForm: { heading: '', description: '', submitLabel: '' },
+    finalCta: { heading: '', description: '', callCtaLabel: '', whatsappCtaLabel: '' }
+  }
+});
+
+const flattenText = (value: any): string[] => {
+  if (typeof value === 'string') return value.trim() ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap(flattenText);
+  if (value && typeof value === 'object') return Object.values(value).flatMap(flattenText);
+  return [];
+};
 
 export const PageBuilder: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const isNew = !id || id === 'new';
+  const isHomepage = id === 'homepage';
+  const isContactUs = id === 'contact-us';
+  const isPrivacyPolicy = id === 'privacy-policy';
+  const isPhotosVideos = id === 'photos-videos';
+  const isConsultation = id === 'consultation';
+  const isDedicatedCmsPage = isHomepage || isContactUs || isPrivacyPolicy || isPhotosVideos || isConsultation;
   const navigate = useNavigate();
 
   const [title, setTitle] = useState('');
@@ -33,8 +97,32 @@ export const PageBuilder: React.FC = () => {
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!isNew);
+  const [recordId, setRecordId] = useState<string | number | null>(null);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
 
   useEffect(() => {
+    if (isContactUs) {
+      fetchContactUsDetails();
+      return;
+    }
+    if (isPrivacyPolicy) {
+      fetchPrivacyPolicyDetails();
+      return;
+    }
+    if (isPhotosVideos) {
+      fetchPhotosVideosDetails();
+      return;
+    }
+    if (isConsultation) {
+      fetchConsultationDetails();
+      return;
+    }
+    if (isHomepage) {
+      fetchHomepageDetails();
+      return;
+    }
     if (isNew && !isSuperAdmin()) {
       alert('Permission denied: Only Super Admin can create new pages.');
       navigate('/pages');
@@ -119,13 +207,204 @@ export const PageBuilder: React.FC = () => {
     }
   }, [id]);
 
+  const fetchContactUsDetails = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage('');
+      const response = await api.get('/admin/pages/slug/contact-us');
+      const page = response.data;
+      setRecordId(page.id);
+      setTitle(page.title || 'Contact Us');
+      setSlug('contact-us');
+      setMetaTitle(page.meta_title || page.title || '');
+      setMetaDescription(page.meta_description || '');
+      setStatus(page.status || 'draft');
+      setBlocks(page.blocks_json || [createEmptyContactUsBlock()]);
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        setRecordId(null);
+        setTitle('Contact Us');
+        setSlug('contact-us');
+        setMetaTitle('');
+        setMetaDescription('');
+        setStatus('draft');
+        setBlocks([createEmptyContactUsBlock()]);
+      } else {
+        setErrorMessage(error.response?.data?.error || 'Unable to load Contact Us page content.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchHomepageDetails = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage('');
+      const response = await api.get('/admin/pages/slug/homepage');
+      const page = response.data;
+      setRecordId(page.id);
+      setTitle(page.title || 'Homepage');
+      setSlug('homepage');
+      setMetaTitle(page.meta_title || page.title || '');
+      setMetaDescription(page.meta_description || '');
+      setStatus(page.status || 'draft');
+      setBlocks((page.blocks_json || []).map((block: Block, index: number) => ({
+        ...block,
+        visibility: block.visibility === undefined ? true : block.visibility,
+        order: block.order === undefined ? index : block.order
+      })));
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        setRecordId(null);
+        setTitle('Homepage');
+        setSlug('homepage');
+        setMetaTitle('');
+        setMetaDescription('');
+        setStatus('draft');
+        setBlocks(createEmptyHomepageBlocks());
+      } else {
+        setErrorMessage(error.response?.data?.error || 'Unable to load homepage content.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchPrivacyPolicyDetails = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage('');
+      const response = await api.get('/admin/pages/slug/privacy-policy');
+      const page = response.data;
+      setRecordId(page.id);
+      setTitle(page.title || 'Privacy Policy');
+      setSlug('privacy-policy');
+      setMetaTitle(page.meta_title || page.title || '');
+      setMetaDescription(page.meta_description || '');
+      setStatus(page.status || 'draft');
+      setBlocks(page.blocks_json || [{
+        id: 'privacy-policy-content',
+        type: 'privacyPolicy',
+        visibility: true,
+        order: 0,
+        data: createDefaultPrivacyPolicyContent()
+      }]);
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        setRecordId(null);
+        setTitle('Privacy Policy');
+        setSlug('privacy-policy');
+        setMetaTitle('Privacy Policy - Praveen J & Associates');
+        setMetaDescription('Read the Privacy Policy of Praveen J & Associates to understand how we collect, use and protect your personal and financial information.');
+        setStatus('draft');
+        setBlocks([{
+          id: 'privacy-policy-content',
+          type: 'privacyPolicy',
+          visibility: true,
+          order: 0,
+          data: createDefaultPrivacyPolicyContent()
+        }]);
+      } else {
+        setErrorMessage(error.response?.data?.error || 'Unable to load Privacy Policy content.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchPhotosVideosDetails = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage('');
+      const response = await api.get('/admin/pages/slug/photos-videos');
+      const page = response.data;
+      setRecordId(page.id);
+      setTitle(page.title || 'Photos & Videos');
+      setSlug('photos-videos');
+      setMetaTitle(page.meta_title || page.title || '');
+      setMetaDescription(page.meta_description || '');
+      setStatus(page.status || 'draft');
+      setBlocks(page.blocks_json || [{
+        id: 'photos-videos-content',
+        type: 'photosVideos',
+        visibility: true,
+        order: 0,
+        data: createDefaultPhotosVideosContent()
+      }]);
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        setRecordId(null);
+        setTitle('Photos & Videos');
+        setSlug('photos-videos');
+        setMetaTitle('Photos & Videos - Praveen J & Associates');
+        setMetaDescription('Photos and videos from Praveen J & Associates.');
+        setStatus('draft');
+        setBlocks([{
+          id: 'photos-videos-content',
+          type: 'photosVideos',
+          visibility: true,
+          order: 0,
+          data: createDefaultPhotosVideosContent()
+        }]);
+      } else {
+        setErrorMessage(error.response?.data?.error || 'Unable to load Photos & Videos content.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchConsultationDetails = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage('');
+      const response = await api.get('/admin/pages/slug/consultation');
+      const page = response.data;
+      setRecordId(page.id);
+      setTitle(page.title || 'Consultation');
+      setSlug('consultation');
+      setMetaTitle(page.meta_title || page.title || '');
+      setMetaDescription(page.meta_description || '');
+      setStatus(page.status || 'draft');
+      setBlocks(page.blocks_json || [{
+        id: 'consultation-content',
+        type: 'consultationPage',
+        visibility: true,
+        order: 0,
+        data: createDefaultConsultationContent()
+      }]);
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        setRecordId(null);
+        setTitle('Consultation');
+        setSlug('consultation');
+        setMetaTitle('Expert Tax & Business Consultation Services in India – Talk to CA Today | Praveen J & Associates');
+        setMetaDescription('Talk to experienced Chartered Accountants for expert guidance on tax, GST, company setup, and compliance. CA consultation services in India.');
+        setStatus('draft');
+        setBlocks([{
+          id: 'consultation-content',
+          type: 'consultationPage',
+          visibility: true,
+          order: 0,
+          data: createDefaultConsultationContent()
+        }]);
+      } else {
+        setErrorMessage(error.response?.data?.error || 'Unable to load Consultation page content.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const fetchPageDetails = async () => {
     try {
       setLoading(true);
       const res = await api.get(`/admin/pages`);
       const page = res.data.find((p: any) => String(p.id) === String(id));
       if (page) {
-        const detailRes = await api.get(`/pages/slug/${page.slug}`);
+        const detailRes = await api.get(`/admin/pages/slug/${encodeURIComponent(page.slug)}`);
+        setRecordId(detailRes.data.id);
         setTitle(detailRes.data.title);
         setSlug(detailRes.data.slug);
         setMetaTitle(detailRes.data.meta_title || detailRes.data.title);
@@ -133,8 +412,8 @@ export const PageBuilder: React.FC = () => {
         setStatus(detailRes.data.status || 'published');
         setBlocks(detailRes.data.blocks_json || []);
       }
-    } catch (err) {
-      console.error('Error fetching page details:', err);
+    } catch {
+      setErrorMessage('Unable to load page content.');
     } finally {
       setLoading(false);
     }
@@ -196,32 +475,247 @@ export const PageBuilder: React.FC = () => {
     setBlocks(blocks.filter((b) => b.id !== blockId));
   };
 
+  const updateHomepageBlockData = (blockId: string, data: Record<string, any>) => {
+    setBlocks((current) => current.map((block) => block.id === blockId ? { ...block, data } : block));
+  };
+
+  const moveHomepageSection = (index: number, direction: 'up' | 'down') => {
+    const newIndex = direction === 'up' ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= blocks.length) return;
+    setBlocks((current) => {
+      const reordered = [...current];
+      [reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]];
+      return reordered.map((block, order) => ({ ...block, order }));
+    });
+  };
+
+  const validateHomepage = () => {
+    if (blocks.length !== HOMEPAGE_SECTION_TYPES.length ||
+      new Set(blocks.map((block) => block.type)).size !== HOMEPAGE_SECTION_TYPES.length ||
+      HOMEPAGE_SECTION_TYPES.some((type) => !blocks.some((block) => block.type === type))) {
+      return 'Homepage must include each of its nine sections exactly once.';
+    }
+
+    if (status === 'published') {
+      const requiredFields: Record<string, string[]> = {
+        hero: ['heading', 'description'],
+        coreServices: ['heading'],
+        businessPackages: ['heading', 'description'],
+        whyChooseUs: ['heading', 'description'],
+        aboutSnapshot: ['heading', 'description'],
+        freeTools: ['heading', 'description'],
+        reviews: ['ctaText'],
+        consultationCTA: ['heading', 'description', 'ctaLabel'],
+        finalCTA: ['heading', 'description', 'ctaLabel']
+      };
+      for (const block of blocks) {
+        if (requiredFields[block.type]?.some((field) => typeof block.data[field] !== 'string' || !block.data[field].trim())) {
+          return `Add the required content in the ${block.type} section before publishing.`;
+        }
+      }
+    }
+    return '';
+  };
+
+  const validateContactUs = () => {
+    if (blocks.length !== 1 || blocks[0].id !== 'contact-us-content' || blocks[0].type !== 'contactUs') {
+      return 'Contact Us must contain its supported content block.';
+    }
+    if (status === 'published') {
+      const requiredFields = [
+        ['intro', 'badge'], ['intro', 'heading'], ['intro', 'subheading'], ['intro', 'description'],
+        ['intro', 'callCtaLabel'], ['intro', 'whatsappCtaLabel'],
+        ['heroForm', 'heading'], ['heroForm', 'description'], ['heroForm', 'submitLabel'],
+        ['getInTouch', 'heading'], ['getInTouch', 'description'], ['getInTouch', 'closingText'],
+        ['contactDetails', 'heading'], ['contactDetails', 'addressLabel'], ['contactDetails', 'phoneLabel'],
+        ['contactDetails', 'emailLabel'], ['contactDetails', 'hoursLabel'], ['contactDetails', 'officeHours'],
+        ['map', 'heading'], ['map', 'description'], ['map', 'embedUrl'], ['map', 'linkLabel'],
+        ['quickForm', 'heading'], ['quickForm', 'description'], ['quickForm', 'submitLabel'],
+        ['finalCta', 'heading'], ['finalCta', 'description'],
+        ['finalCta', 'callCtaLabel'], ['finalCta', 'whatsappCtaLabel']
+      ] as const;
+      if (requiredFields.some(([group, field]) => !blocks[0].data[group]?.[field]?.trim())) {
+        return 'Complete the required Contact Us content before publishing.';
+      }
+    }
+    return '';
+  };
+
+  const validatePrivacyPolicy = () => {
+    if (blocks.length !== 1 || blocks[0].id !== 'privacy-policy-content' || blocks[0].type !== 'privacyPolicy') {
+      return 'Privacy Policy must contain its supported content block.';
+    }
+    return '';
+  };
+
+  const validatePhotosVideos = () => {
+    if (blocks.length !== 1 || blocks[0].id !== 'photos-videos-content' || blocks[0].type !== 'photosVideos') {
+      return 'Photos & Videos must contain its supported content block.';
+    }
+    if (status === 'published') {
+      const content = blocks[0].data;
+      if (!content || typeof content !== 'object' ||
+        !content.heading?.trim() || !content.description?.trim() || !content.items?.length) {
+        return 'Add a heading, introduction, and at least one media item before publishing.';
+      }
+      if (content.items.some((item: any) =>
+        !item.title?.trim() ||
+        !item.src?.trim() ||
+        (item.kind === 'photo' && !item.altText?.trim()))) {
+        return 'Complete each media item before publishing.';
+      }
+    }
+    return '';
+  };
+
+  const validateConsultation = () => {
+    if (blocks.length !== 1 || blocks[0].id !== 'consultation-content' || blocks[0].type !== 'consultationPage') {
+      return 'Consultation must contain its supported content block.';
+    }
+    if (status === 'published') {
+      const missingText = (value: any): boolean => {
+        if (typeof value === 'string') return !value.trim();
+        if (Array.isArray(value)) return value.length === 0 || value.some(missingText);
+        if (value && typeof value === 'object') return Object.values(value).some(missingText);
+        return false;
+      };
+      if (missingText(blocks[0].data)) {
+        return 'Complete all Consultation content before publishing.';
+      }
+    }
+    return '';
+  };
+
+  const handleResetHomepage = async () => {
+    if (!window.confirm('Restore the initial sample homepage? This replaces the current local homepage content.')) return;
+    setSaving(true);
+    setErrorMessage('');
+    setSaveMessage('');
+    try {
+      const response = await api.post('/admin/homepage/reset');
+      const page = response.data.page;
+      setRecordId(page.id);
+      setTitle(page.title);
+      setSlug('homepage');
+      setMetaTitle(page.meta_title || page.title);
+      setMetaDescription(page.meta_description || '');
+      setStatus(page.status);
+      setBlocks(page.blocks_json);
+      setSaveMessage('Sample homepage restored.');
+      setPreviewMode(false);
+    } catch (error: any) {
+      setErrorMessage(error.response?.data?.error || 'Failed to restore the sample homepage.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!title || !slug) {
-      alert('Please fill in Page Title and URL Slug.');
+      setErrorMessage('Please fill in Page Title and URL Slug.');
       return;
     }
+    if (isHomepage) {
+      const validationError = validateHomepage();
+      if (validationError) {
+        setErrorMessage(validationError);
+        return;
+      }
+    }
+    if (isContactUs) {
+      const validationError = validateContactUs();
+      if (validationError) {
+        setErrorMessage(validationError);
+        return;
+      }
+    }
+    if (isPrivacyPolicy) {
+      const validationError = validatePrivacyPolicy();
+      if (validationError) {
+        setErrorMessage(validationError);
+        return;
+      }
+    }
+    if (isPhotosVideos) {
+      const validationError = validatePhotosVideos();
+      if (validationError) {
+        setErrorMessage(validationError);
+        return;
+      }
+    }
+    if (isConsultation) {
+      const validationError = validateConsultation();
+      if (validationError) {
+        setErrorMessage(validationError);
+        return;
+      }
+    }
     setSaving(true);
+    setErrorMessage('');
+    setSaveMessage('');
     try {
       const payload = {
         title,
-        slug,
+        slug: isHomepage ? 'homepage' : isContactUs ? 'contact-us' : isPrivacyPolicy ? 'privacy-policy' : isPhotosVideos ? 'photos-videos' : isConsultation ? 'consultation' : slug,
         meta_title: metaTitle || title,
         meta_description: metaDescription,
         status,
-        blocks,
+        template: isHomepage ? 'homepage' : isContactUs ? 'contact-us' : isPrivacyPolicy ? 'privacy-policy' : isPhotosVideos ? 'photos-videos' : isConsultation ? 'consultation' : 'builder',
+        blocks: isHomepage
+          ? blocks.map((block, order) => ({ ...block, order, visibility: block.visibility !== false }))
+          : isContactUs
+            ? blocks.map((block) => ({ ...block, order: 0, visibility: true }))
+            : isPrivacyPolicy || isPhotosVideos || isConsultation
+              ? blocks.map((block) => ({ ...block, order: 0, visibility: true }))
+            : blocks,
       };
 
-      if (isNew) {
-        await api.post('/admin/pages', payload);
+      if (isHomepage) {
+        const response = recordId
+          ? await api.put(`/admin/pages/${recordId}`, payload)
+          : await api.post('/admin/pages', payload);
+        if (response.data.id !== undefined) setRecordId(response.data.id);
+        setSlug('homepage');
+        setSaveMessage(status === 'published' ? 'Homepage saved and published.' : 'Homepage draft saved.');
+      } else if (isContactUs) {
+        const response = recordId
+          ? await api.put(`/admin/pages/${recordId}`, payload)
+          : await api.post('/admin/pages', payload);
+        if (response.data.id !== undefined) setRecordId(response.data.id);
+        setSlug('contact-us');
+        setSaveMessage(status === 'published' ? 'Contact Us page saved and published.' : 'Contact Us draft saved.');
+      } else if (isPrivacyPolicy) {
+        const response = recordId
+          ? await api.put(`/admin/pages/${recordId}`, payload)
+          : await api.post('/admin/pages', payload);
+        if (response.data.id !== undefined) setRecordId(response.data.id);
+        setSlug('privacy-policy');
+        setSaveMessage(status === 'published' ? 'Privacy Policy saved and published.' : 'Privacy Policy draft saved.');
+      } else if (isPhotosVideos) {
+        const response = recordId
+          ? await api.put(`/admin/pages/${recordId}`, payload)
+          : await api.post('/admin/pages', payload);
+        if (response.data.id !== undefined) setRecordId(response.data.id);
+        setSlug('photos-videos');
+        setSaveMessage(status === 'published' ? 'Photos & Videos saved and published.' : 'Photos & Videos draft saved.');
+      } else if (isConsultation) {
+        const response = recordId
+          ? await api.put(`/admin/pages/${recordId}`, payload)
+          : await api.post('/admin/pages', payload);
+        if (response.data.id !== undefined) setRecordId(response.data.id);
+        setSlug('consultation');
+        setSaveMessage(status === 'published' ? 'Consultation page saved and published.' : 'Consultation draft saved.');
       } else {
-        await api.put(`/admin/pages/${id}`, payload);
+        if (isNew) {
+          await api.post('/admin/pages', payload);
+        } else {
+          await api.put(`/admin/pages/${recordId ?? id}`, payload);
+        }
+        alert('Page saved successfully!');
+        navigate('/pages');
       }
-
-      alert('Page saved successfully!');
-      navigate('/pages');
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to save page.');
+      setErrorMessage(err.response?.data?.error || 'Failed to save page.');
     } finally {
       setSaving(false);
     }
@@ -243,19 +737,29 @@ export const PageBuilder: React.FC = () => {
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">{isNew ? 'Create New Page' : `Edit: ${title}`}</h1>
+            <h1 className="text-xl font-bold text-slate-900">{isHomepage ? 'Homepage Editor' : isContactUs ? 'Contact Us Editor' : isPrivacyPolicy ? 'Privacy Policy Editor' : isPhotosVideos ? 'Photos & Videos Editor' : isConsultation ? 'Consultation Editor' : isNew ? 'Create New Page' : `Edit: ${title}`}</h1>
             <p className="text-xs text-red-600 font-mono font-semibold">/{slug || 'url-slug'}</p>
           </div>
         </div>
 
         <div className="flex items-center space-x-3">
+          {isDedicatedCmsPage && (
+            <button
+              type="button"
+              onClick={() => setPreviewMode((current) => !current)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Eye className="h-4 w-4" />
+              {previewMode ? 'Back to Editor' : 'Preview Changes'}
+            </button>
+          )}
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             className="bg-white border border-slate-200 text-xs font-semibold text-slate-800 px-3 py-2.5 rounded-xl outline-none shadow-xs"
           >
-            <option value="published">🟢 Published</option>
-            <option value="draft">🟡 Draft</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
           </select>
 
           <button
@@ -264,10 +768,21 @@ export const PageBuilder: React.FC = () => {
             className="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-red-600/20 flex items-center space-x-2 text-xs transition-all cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Save & Publish Page'}</span>
+            <span>{saving ? 'Saving...' : isDedicatedCmsPage ? status === 'published' ? 'Save & Publish' : 'Save Draft' : 'Save & Publish Page'}</span>
           </button>
         </div>
       </div>
+
+      {errorMessage && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {errorMessage}
+        </div>
+      )}
+      {saveMessage && (
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700">
+          {saveMessage}
+        </div>
+      )}
 
       {/* Page Metadata Settings / Page Name */}
       {isSuperAdmin() ? (
@@ -279,12 +794,12 @@ export const PageBuilder: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Page Title</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">{isHomepage ? 'Homepage Title' : isContactUs ? 'Contact Us Page Title' : isPrivacyPolicy ? 'Privacy Policy Title' : isPhotosVideos ? 'Photos & Videos Title' : isConsultation ? 'Consultation Page Title' : 'Page Title'}</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => handleTitleChange(e.target.value)}
-                placeholder="e.g. GST Audit & Notice Resolution"
+                placeholder={isHomepage ? 'Homepage title' : 'e.g. GST Audit & Notice Resolution'}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-red-500 focus:bg-white rounded-xl px-3.5 py-2 text-xs text-slate-900 outline-none"
               />
             </div>
@@ -295,7 +810,8 @@ export const PageBuilder: React.FC = () => {
                 type="text"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="e.g. gst-audit-guidance"
+                readOnly={isHomepage || isContactUs || isPrivacyPolicy || isPhotosVideos || isConsultation}
+                placeholder={isHomepage ? 'homepage' : isPrivacyPolicy ? 'privacy-policy' : isPhotosVideos ? 'photos-videos' : isConsultation ? 'consultation' : 'e.g. gst-audit-guidance'}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-red-500 focus:bg-white rounded-xl px-3.5 py-2 text-xs text-red-600 font-mono font-bold outline-none"
               />
             </div>
@@ -334,7 +850,7 @@ export const PageBuilder: React.FC = () => {
       )}
 
       {/* Block Selector Toolbar */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-3 shadow-xs">
+      {!isDedicatedCmsPage && <div className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-3 shadow-xs">
         <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center space-x-2">
           <Layers className="w-4 h-4 text-red-600" />
           <span>Add Section Block:</span>
@@ -385,11 +901,89 @@ export const PageBuilder: React.FC = () => {
             <span>11. Final Call-to-Action</span>
           </button>
         </div>
-      </div>
+      </div>}
+
+      {isHomepage && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Homepage sections</h2>
+            <p className="mt-1 text-xs text-slate-500">Reorder sections, manage visibility, and edit each section’s content.</p>
+          </div>
+          {getCurrentUser()?.mockMode && (
+            <button
+              type="button"
+              onClick={handleResetHomepage}
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+            >
+              <RotateCcw className="h-4 w-4" /> Restore Sample
+            </button>
+          )}
+        </div>
+      )}
+
+      {isContactUs && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Contact Us page content</h2>
+            <p className="mt-1 text-xs text-slate-500">Address and contact details are managed in Global Site Settings. Map, directions, and working hours are managed here.</p>
+          </div>
+          <NavLink to="/settings" className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            Edit Global Contact Settings
+          </NavLink>
+        </div>
+      )}
+
+      {isPrivacyPolicy && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <h2 className="text-sm font-bold text-slate-900">Privacy Policy content</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Edit the existing policy text and lists below. The Website’s current section order, layout, and design stay fixed.
+          </p>
+        </div>
+      )}
+
+      {isPhotosVideos && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <h2 className="text-sm font-bold text-slate-900">Photos & Videos gallery</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Manage the public gallery with hosted media links. Uploads and a media library are not part of this editor.
+          </p>
+        </div>
+      )}
+
+      {isConsultation && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <h2 className="text-sm font-bold text-slate-900">Consultation page content</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Edit all existing Consultation page copy while preserving its sections, design, callback flow, and service destinations.
+          </p>
+        </div>
+      )}
 
       {/* Rendered Block Forms */}
       <div className="space-y-4">
-        {blocks.map((block, index) => (
+        {isDedicatedCmsPage && previewMode ? (
+          blocks
+            .map((block, index) => ({ block, index }))
+            .filter(({ block }) => block.visibility !== false)
+            .sort((left, right) => (left.block.order ?? left.index) - (right.block.order ?? right.index))
+            .map(({ block, index }) => (
+              <article key={block.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-red-600">
+                  Section {index + 1} · {block.type}
+                </p>
+                <h2 className="mt-2 text-lg font-bold text-slate-900">
+                  {block.data.heading || block.data.title || block.data.hero?.title || block.data.badge || block.type}
+                </h2>
+                <div className="mt-3 space-y-1">
+                  {flattenText(block.data).slice(0, 6).map((text, textIndex) => (
+                    <p key={`${block.id}-${textIndex}`} className="text-xs leading-relaxed text-slate-600">{text}</p>
+                  ))}
+                </div>
+              </article>
+            ))
+        ) : blocks.map((block, index) => (
           <div key={block.id} className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4 shadow-xs">
             {/* Header controls */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -401,18 +995,75 @@ export const PageBuilder: React.FC = () => {
               </span>
 
               <div className="flex items-center space-x-1">
-                <button onClick={() => moveBlock(index, 'up')} disabled={index === 0} className="p-1.5 text-slate-400 hover:text-slate-900 disabled:opacity-30 cursor-pointer">
-                  <MoveUp className="w-4 h-4" />
-                </button>
-                <button onClick={() => moveBlock(index, 'down')} disabled={index === blocks.length - 1} className="p-1.5 text-slate-400 hover:text-slate-900 disabled:opacity-30 cursor-pointer">
-                  <MoveDown className="w-4 h-4" />
-                </button>
-                <button onClick={() => removeBlock(block.id)} className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer">
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {!isContactUs && !isPrivacyPolicy && !isPhotosVideos && !isConsultation && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => isHomepage ? moveHomepageSection(index, 'up') : moveBlock(index, 'up')}
+                      disabled={index === 0}
+                      className="p-1.5 text-slate-400 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                      aria-label={`Move ${block.type} section up`}
+                    >
+                      <MoveUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => isHomepage ? moveHomepageSection(index, 'down') : moveBlock(index, 'down')}
+                      disabled={index === blocks.length - 1}
+                      className="p-1.5 text-slate-400 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                      aria-label={`Move ${block.type} section down`}
+                    >
+                      <MoveDown className="w-4 h-4" />
+                    </button>
+                    {isHomepage ? (
+                      <button
+                        type="button"
+                        onClick={() => setBlocks((current) => current.map((item) => item.id === block.id
+                          ? { ...item, visibility: item.visibility === false }
+                          : item))}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                        aria-label={`${block.visibility === false ? 'Show' : 'Hide'} ${block.type} section`}
+                      >
+                        {block.visibility === false ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                        {block.visibility === false ? 'Show' : 'Hide'}
+                      </button>
+                    ) : (
+                      <button onClick={() => removeBlock(block.id)} className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 
+            {isHomepage ? (
+              <HomepageSectionEditor
+                data={block.data}
+                onChange={(data) => updateHomepageBlockData(block.id, data)}
+              />
+            ) : isContactUs ? (
+              <ContactUsBlockEditor
+                data={block.data}
+                onChange={(data) => updateBlockData(block.id, data)}
+              />
+            ) : isPrivacyPolicy ? (
+              <HomepageSectionEditor
+                data={block.data}
+                onChange={(data) => updateBlockData(block.id, data)}
+              />
+            ) : isPhotosVideos ? (
+              <PhotosVideosBlockEditor
+                data={block.data}
+                onChange={(data) => updateBlockData(block.id, data)}
+              />
+            ) : isConsultation ? (
+              <ConsultationBlockEditor
+                data={block.data}
+                onChange={(data) => updateBlockData(block.id, data)}
+              />
+            ) : (
+            <>
             {/* HERO BLOCK */}
             {block.type === 'hero' && (
               <div className="space-y-3 text-xs">
@@ -721,6 +1372,8 @@ export const PageBuilder: React.FC = () => {
                   />
                 </div>
               </div>
+            )}
+            </>
             )}
           </div>
         ))}

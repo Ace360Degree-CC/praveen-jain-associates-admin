@@ -1,9 +1,41 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import apiRoutes from './routes/api.js';
+import { isProductionJwtSecret } from './auth/tokenConfig.js';
 
 dotenv.config();
+
+const mockMode = process.env.CMS_MOCK_MODE === 'true';
+const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+
+if (mockMode && isProduction) {
+  throw new Error('CMS_MOCK_MODE cannot be enabled in production or on Vercel.');
+}
+
+if (!mockMode && isProduction && !isProductionJwtSecret(process.env.JWT_SECRET)) {
+  throw new Error('Production database mode requires a unique, non-placeholder JWT_SECRET of at least 32 bytes.');
+}
+
+if (mockMode) {
+  const requiredMockSettings = [
+    'CMS_MOCK_ADMIN_EMAIL',
+    'CMS_MOCK_ADMIN_PASSWORD',
+    'CMS_MOCK_JWT_SECRET'
+  ];
+  const missingSettings = requiredMockSettings.filter((key) => !process.env[key]);
+  if (missingSettings.length > 0) {
+    throw new Error(`CMS mock mode requires local settings: ${missingSettings.join(', ')}`);
+  }
+  if (process.env.CMS_MOCK_JWT_SECRET.length < 32) {
+    throw new Error('CMS_MOCK_JWT_SECRET must be at least 32 characters long.');
+  }
+}
+
+const routes = mockMode
+  ? await import('./routes/mockApi.js')
+  : await import('./routes/api.js');
+
+if (mockMode) await routes.initializeMockApi();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -19,11 +51,16 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Health Check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: 'Praveen J & Associates CMS API', timestamp: new Date() });
+  res.json({
+    status: 'ok',
+    service: 'Praveen J & Associates CMS API',
+    mode: mockMode ? 'local-mock' : 'database',
+    timestamp: new Date()
+  });
 });
 
 // API Routes
-app.use('/api', apiRoutes);
+app.use('/api', routes.default);
 
 // Global Error Handler
 app.use((err, req, res, next) => {

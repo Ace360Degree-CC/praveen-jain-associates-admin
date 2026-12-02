@@ -9,7 +9,8 @@ import {
   FileText, 
   Filter,
   Eye,
-  EyeOff
+  EyeOff,
+  Home
 } from 'lucide-react';
 import { isSuperAdmin } from '../utils/auth';
 
@@ -36,7 +37,7 @@ export const PagesList: React.FC = () => {
     }
   };
 
-  const handleToggleStatus = async (id: number, currentStatus: string) => {
+  const handleToggleStatus = async (id: number | string, currentStatus: string) => {
     const newStatus = currentStatus === 'published' ? 'draft' : 'published';
     try {
       await api.put(`/admin/pages/${id}`, { status: newStatus });
@@ -46,7 +47,7 @@ export const PagesList: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: number, title: string) => {
+  const handleDelete = async (id: number | string, title: string) => {
     if (!superAdmin) {
       alert('Only Super Admin can delete pages.');
       return;
@@ -80,15 +81,52 @@ export const PagesList: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">CMS Pages ({pages.length})</h1>
           <p className="text-xs text-slate-500 mt-1">Edit any existing website page or manage visibility without code.</p>
         </div>
-        {superAdmin && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <NavLink
-            to="/pages/builder/new"
-            className="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-md shadow-red-600/20 flex items-center space-x-2 text-xs transition-all cursor-pointer"
+            to="/pages/builder/homepage"
+            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>Create New Page</span>
+            <Home className="w-4 h-4" />
+            <span>Edit Homepage</span>
           </NavLink>
-        )}
+          <NavLink
+            to="/pages/builder/contact-us"
+            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Edit Contact Us</span>
+          </NavLink>
+          <NavLink
+            to="/pages/builder/privacy-policy"
+            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Edit Privacy Policy</span>
+          </NavLink>
+          <NavLink
+            to="/pages/builder/photos-videos"
+            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Edit Photos & Videos</span>
+          </NavLink>
+          <NavLink
+            to="/pages/builder/consultation"
+            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Edit Consultation</span>
+          </NavLink>
+          {superAdmin && (
+            <NavLink
+              to="/pages/builder/new"
+              className="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-md shadow-red-600/20 flex items-center space-x-2 text-xs transition-all cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Create New Page</span>
+            </NavLink>
+          )}
+        </div>
       </div>
 
       {/* Filter and Search Controls */}
@@ -172,7 +210,7 @@ export const PagesList: React.FC = () => {
                       <div className="flex items-center justify-end space-x-2">
                         {/* Edit Page */}
                         <NavLink
-                          to={`/pages/builder/${page.id}`}
+                          to={['contact-us', 'privacy-policy', 'photos-videos', 'consultation'].includes(page.slug) ? `/pages/builder/${page.slug}` : `/pages/builder/${page.id}`}
                           className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold flex items-center space-x-1 transition-colors"
                           title="Edit Page Content & Layout"
                         >
@@ -204,7 +242,7 @@ export const PagesList: React.FC = () => {
                         </button>
 
                         {/* Delete (Super Admin Only) */}
-                        {superAdmin && (
+                        {superAdmin && !['homepage', 'contact-us', 'privacy-policy', 'photos-videos', 'consultation'].includes(page.slug) && (
                           <button
                             onClick={() => handleDelete(page.id, page.title)}
                             className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"

@@ -8,6 +8,7 @@ export const Profile: React.FC = () => {
 
   const [name, setName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
@@ -40,24 +41,34 @@ export const Profile: React.FC = () => {
       return;
     }
 
-    if (password && password !== confirmPassword) {
-      setMessage({ type: 'error', text: 'Passwords do not match.' });
+    if (!currentPassword) {
+      setMessage({ type: 'error', text: 'Enter your current password to confirm profile changes.' });
       return;
     }
 
-    if (password && password.length < 6) {
-      setMessage({ type: 'error', text: 'Password must be at least 6 characters long.' });
-      return;
+    if (password || confirmPassword) {
+      if (password !== confirmPassword) {
+        setMessage({ type: 'error', text: 'New passwords do not match.' });
+        return;
+      }
+      if (Array.from(password).length < 12 || new TextEncoder().encode(password).length > 72 || !password.trim()) {
+        setMessage({
+          type: 'error',
+          text: 'New password must be at least 12 characters and no more than 72 UTF-8 bytes.'
+        });
+        return;
+      }
     }
 
     setLoading(true);
     try {
-      const payload: { name: string; email: string; password?: string } = {
+      const payload: { name: string; email: string; current_password: string; new_password?: string } = {
         name,
         email,
+        current_password: currentPassword,
       };
       if (password) {
-        payload.password = password;
+        payload.new_password = password;
       }
 
       const res = await api.put('/auth/profile', payload);
@@ -67,10 +78,13 @@ export const Profile: React.FC = () => {
       }
       if (res.data?.user) {
         localStorage.setItem('pjaa_admin_user', JSON.stringify(res.data.user));
+        setName(res.data.user.name || '');
+        setEmail(res.data.user.email || '');
       }
 
       setPassword('');
       setConfirmPassword('');
+      setCurrentPassword('');
       setMessage({ type: 'success', text: 'Profile updated successfully!' });
     } catch (err: any) {
       const errorMsg = err.response?.data?.error || 'Failed to update profile. Please try again.';
@@ -85,7 +99,7 @@ export const Profile: React.FC = () => {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">My Profile</h1>
-        <p className="text-xs text-slate-500 mt-1">Manage your account name, login email address, and security password.</p>
+        <p className="text-xs text-slate-500 mt-1">Confirm your current password before changing account details or password.</p>
       </div>
 
       {message && (
@@ -159,14 +173,32 @@ export const Profile: React.FC = () => {
 
           <hr className="border-slate-100 my-4" />
 
-          {/* New Password */}
+          {/* Current Password */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">New Password (Optional)</label>
-            <p className="text-[11px] text-slate-400 mb-1.5">Leave blank if you do not wish to change your password.</p>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Current Password</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
               <input
                 type="password"
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter your current password"
+                className="w-full bg-slate-50 border border-slate-200 focus:border-red-500 focus:bg-white rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-900 outline-none transition-all"
+              />
+            </div>
+          </div>
+
+          {/* New Password */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">New Password (Optional)</label>
+            <p className="text-[11px] text-slate-400 mb-1.5">Use at least 12 characters. Leave blank to keep your current password.</p>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -182,6 +214,7 @@ export const Profile: React.FC = () => {
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
               <input
                 type="password"
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"

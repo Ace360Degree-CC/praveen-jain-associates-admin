@@ -1,9 +1,15 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { isProductionJwtSecret } from './auth/tokenConfig.js';
 import apiRoutes from './routes/api.js';
 
 dotenv.config();
+
+if ((process.env.NODE_ENV === 'production' || process.env.VERCEL === '1') &&
+  !isProductionJwtSecret(process.env.JWT_SECRET)) {
+  throw new Error('Production database mode requires a unique, non-placeholder JWT_SECRET of at least 32 bytes.');
+}
 
 const app = express();
 const PORT = process.env.PORT || 5001;

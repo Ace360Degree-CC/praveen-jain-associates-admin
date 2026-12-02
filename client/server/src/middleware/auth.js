@@ -1,4 +1,7 @@
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../auth/tokenConfig.js';
+
+export { getJwtSecret };
 
 export const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
@@ -8,11 +11,18 @@ export const authenticateToken = (req, res, next) => {
     return res.status(401).json({ error: 'Access token required' });
   }
 
-  jwt.verify(token, process.env.JWT_SECRET || 'pjaa_cms_secret_jwt_key_2026_super_secure', (err, user) => {
+  jwt.verify(token, getJwtSecret(), (err, user) => {
     if (err) {
       return res.status(403).json({ error: 'Invalid or expired token' });
     }
     req.user = user;
     next();
   });
+};
+
+export const requireSuperAdmin = (req, res, next) => {
+  if (req.user?.role !== 'superadmin') {
+    return res.status(403).json({ error: 'Permission denied: Only Super Admin can permanently delete records.' });
+  }
+  next();
 };

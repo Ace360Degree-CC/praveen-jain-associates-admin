@@ -1,8 +1,9 @@
 export interface User {
-  id: number;
+  id: number | string;
   name: string;
   email: string;
   role: 'admin' | 'superadmin' | string;
+  mockMode?: boolean;
 }
 
 export const getCurrentUser = (): User | null => {

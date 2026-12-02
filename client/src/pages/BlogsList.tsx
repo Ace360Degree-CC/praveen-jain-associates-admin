@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api/client';
-import { PlusCircle, Search, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, PlusCircle, Search, Trash2 } from 'lucide-react';
+import { isSuperAdmin } from '../utils/auth';
 
 export const BlogsList: React.FC = () => {
+  const superAdmin = isSuperAdmin();
   const [blogs, setBlogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [updatingBlogId, setUpdatingBlogId] = useState<number | null>(null);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -59,12 +62,26 @@ export const BlogsList: React.FC = () => {
   };
 
   const handleDelete = async (id: number) => {
+    if (!superAdmin) return;
     if (!window.confirm('Delete this blog post?')) return;
     try {
       await api.delete(`/admin/blogs/${id}`);
       setBlogs(blogs.filter((b) => b.id !== id));
     } catch (err) {
-      alert('Failed to delete blog post');
+      alert('Failed to delete blog post. Only Super Admin can permanently delete posts.');
+    }
+  };
+
+  const handleToggleVisibility = async (blog: any) => {
+    const status = blog.status === 'published' ? 'draft' : 'published';
+    setUpdatingBlogId(blog.id);
+    try {
+      await api.put(`/admin/blogs/${blog.id}`, { status });
+      setBlogs((current) => current.map((item) => item.id === blog.id ? { ...item, status } : item));
+    } catch (err) {
+      alert('Failed to update blog visibility.');
+    } finally {
+      setUpdatingBlogId(null);
     }
   };
 
@@ -78,7 +95,7 @@ export const BlogsList: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Blog & Tax Updates Hub</h1>
-          <p className="text-xs text-slate-500 mt-1">Publish and update tax guides, compliance articles, and news.</p>
+          <p className="text-xs text-slate-500 mt-1">Publish or hide tax guides and updates. Only Super Admins can permanently delete posts.</p>
         </div>
 
         <button
@@ -137,17 +154,34 @@ export const BlogsList: React.FC = () => {
                     <td className="py-3.5 px-4 font-bold text-red-600">{b.category}</td>
                     <td className="py-3.5 px-4 text-slate-500">{b.author}</td>
                     <td className="py-3.5 px-4">
-                      <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold border border-emerald-200">
-                        {b.status.toUpperCase()}
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        b.status === 'published'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                      }`}>
+                        {b.status === 'published' ? 'PUBLISHED' : 'HIDDEN'}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right space-x-2">
                       <button
-                        onClick={() => handleDelete(b.id)}
-                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                        onClick={() => handleToggleVisibility(b)}
+                        disabled={updatingBlogId === b.id}
+                        aria-label={b.status === 'published' ? 'Hide blog from the website' : 'Publish blog on the website'}
+                        title={b.status === 'published' ? 'Hide from website' : 'Publish to website'}
+                        className="p-1 text-slate-400 hover:text-amber-700 cursor-pointer disabled:opacity-50"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        {b.status === 'published' ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
+                      {superAdmin && (
+                        <button
+                          onClick={() => handleDelete(b.id)}
+                          aria-label="Permanently delete blog post"
+                          title="Permanently delete (Super Admin only)"
+                          className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

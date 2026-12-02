@@ -4,6 +4,8 @@ import {
   Users, 
   Search, 
   Filter, 
+  Eye,
+  EyeOff,
   Trash2, 
   Phone, 
   Mail, 
@@ -12,8 +14,10 @@ import {
   Download, 
   MessageSquare 
 } from 'lucide-react';
+import { isSuperAdmin } from '../utils/auth';
 
 export const LeadsList: React.FC = () => {
+  const superAdmin = isSuperAdmin();
   const [leads, setLeads] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -40,9 +44,14 @@ export const LeadsList: React.FC = () => {
   const handleStatusChange = async (id: number, newStatus: string) => {
     try {
       await api.patch(`/admin/enquiries/${id}/status`, { status: newStatus });
-      setLeads(leads.map((l) => (l.id === id ? { ...l, status: newStatus } : l)));
+      const hideFromAdmin = newStatus === 'archived' && !superAdmin;
+      const noLongerMatchesFilter = statusFilter !== 'all' && newStatus !== statusFilter;
+      const removeFromList = hideFromAdmin || noLongerMatchesFilter;
+      setLeads((current) => removeFromList
+        ? current.filter((lead) => lead.id !== id)
+        : current.map((lead) => (lead.id === id ? { ...lead, status: newStatus } : lead)));
       if (selectedLead && selectedLead.id === id) {
-        setSelectedLead({ ...selectedLead, status: newStatus });
+        setSelectedLead(removeFromList ? null : { ...selectedLead, status: newStatus });
       }
     } catch (err) {
       alert('Failed to update status.');
@@ -60,13 +69,14 @@ export const LeadsList: React.FC = () => {
   };
 
   const handleDelete = async (id: number, name: string) => {
+    if (!superAdmin) return;
     if (!window.confirm(`Delete lead entry for "${name}"?`)) return;
     try {
       await api.delete(`/admin/enquiries/${id}`);
       setLeads(leads.filter((l) => l.id !== id));
       if (selectedLead && selectedLead.id === id) setSelectedLead(null);
     } catch (err) {
-      alert('Failed to delete lead.');
+      alert('Failed to delete lead. Only Super Admin can permanently delete leads.');
     }
   };
 
@@ -107,7 +117,7 @@ export const LeadsList: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Lead & Enquiry Manager</h1>
-          <p className="text-xs text-slate-500 mt-1">Manage consultation requests and form submissions across all site pages.</p>
+          <p className="text-xs text-slate-500 mt-1">Manage consultation requests. Admins can archive leads from their list; only Super Admins can permanently delete them.</p>
         </div>
 
         <button
@@ -146,6 +156,7 @@ export const LeadsList: React.FC = () => {
             <option value="in_progress">🔵 In Progress</option>
             <option value="converted">🟢 Converted</option>
             <option value="closed">⚪ Closed</option>
+            {superAdmin && <option value="archived">📦 Archived</option>}
           </select>
         </div>
       </div>
@@ -197,18 +208,35 @@ export const LeadsList: React.FC = () => {
                           <option value="in_progress">🔵 IN PROGRESS</option>
                           <option value="converted">🟢 CONVERTED</option>
                           <option value="closed">⚪ CLOSED</option>
+                          {superAdmin && <option value="archived">📦 ARCHIVED</option>}
                         </select>
                       </td>
                       <td className="py-3.5 px-3 text-right">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDelete(lead.id, lead.name);
+                            if (lead.status !== 'archived' && !window.confirm('Hide this lead from the regular Admin lead list? Super Admin can still access it.')) return;
+                            void handleStatusChange(lead.id, lead.status === 'archived' ? 'new' : 'archived');
                           }}
-                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          aria-label={lead.status === 'archived' ? 'Restore lead to active list' : 'Hide lead from Admin list'}
+                          title={lead.status === 'archived' ? 'Restore lead' : 'Archive from regular Admin view'}
+                          className="p-1.5 text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          {lead.status === 'archived' ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                         </button>
+                        {superAdmin && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDelete(lead.id, lead.name);
+                            }}
+                            aria-label="Permanently delete lead"
+                            title="Permanently delete (Super Admin only)"
+                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

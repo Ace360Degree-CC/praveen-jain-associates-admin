@@ -9,10 +9,22 @@ export const getAllBlogs = async (req, res) => {
   }
 };
 
+export const getPublicBlogs = async (req, res) => {
+  try {
+    const [blogs] = await pool.query(
+      "SELECT id, title, slug, category, read_time, author, excerpt, quick_answer, seo_title, meta_description, status, created_at, updated_at FROM blogs WHERE status = 'published' ORDER BY updated_at DESC"
+    );
+    res.json(blogs);
+  } catch (error) {
+    console.error('Error fetching published blog posts:', error);
+    res.status(500).json({ error: 'Failed to fetch published blog posts' });
+  }
+};
+
 export const getBlogBySlug = async (req, res) => {
   try {
     const { slug } = req.params;
-    const [blogs] = await pool.query('SELECT * FROM blogs WHERE slug = ?', [slug]);
+    const [blogs] = await pool.query("SELECT * FROM blogs WHERE slug = ? AND status = 'published'", [slug]);
     if (blogs.length === 0) {
       return res.status(404).json({ error: 'Blog post not found' });
     }

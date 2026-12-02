@@ -1,6 +1,7 @@
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
+import { isValidEmail, isValidNewPassword, normalizeEmail } from '../auth/passwordPolicy.js';
 
 dotenv.config();
 
@@ -135,28 +136,44 @@ async function initDatabase() {
 
     console.log(`✅ All MySQL database tables created successfully.`);
 
-    // 9. Seed Default Admin User if not exists
-    const [adminRows] = await conn.query(`SELECT id FROM users WHERE email = 'admin@praveenj.com'`);
-    if (adminRows.length === 0) {
-      const hashedPassword = await bcrypt.hash('admin123', 10);
-      await conn.query(
-        `INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)`,
-        ['Admin', 'admin@praveenj.com', hashedPassword, 'admin']
-      );
-      console.log(`👤 Created default admin user: admin@praveenj.com / admin123`);
-    } else {
-      await conn.query(`UPDATE users SET role = 'admin' WHERE email = 'admin@praveenj.com'`);
-    }
+    const seedConfiguredUser = async ({ emailKey, passwordKey, name, role }) => {
+      const email = normalizeEmail(process.env[emailKey]);
+      const password = process.env[passwordKey];
+      if (!email && !password) return false;
+      if (!email || !password) {
+        throw new Error(`Set both ${emailKey} and ${passwordKey} to create the initial ${role} account.`);
+      }
+      if (!isValidEmail(email) || !isValidNewPassword(password)) {
+        throw new Error(`${emailKey} must be a valid email and ${passwordKey} must be at least 12 characters.`);
+      }
 
-    // 10. Seed Default Super Admin User if not exists
-    const [superadminRows] = await conn.query(`SELECT id FROM users WHERE email = 'superadmin@praveenj.com'`);
-    if (superadminRows.length === 0) {
-      const hashedPassword = await bcrypt.hash('superadmin123', 10);
+      const [existing] = await conn.query('SELECT id FROM users WHERE email = ?', [email]);
+      if (existing.length > 0) return true;
+
+      const passwordHash = await bcrypt.hash(password, 12);
       await conn.query(
-        `INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)`,
-        ['Super Admin', 'superadmin@praveenj.com', hashedPassword, 'superadmin']
+        'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
+        [name, email, passwordHash, role]
       );
-      console.log(`⚡ Created default superadmin user: superadmin@praveenj.com / superadmin123`);
+      console.log(`Created configured initial ${role} account: ${email}`);
+      return true;
+    };
+
+    const [existingUsers] = await conn.query('SELECT id FROM users LIMIT 1');
+    const seededAdmin = await seedConfiguredUser({
+      emailKey: 'CMS_INITIAL_ADMIN_EMAIL',
+      passwordKey: 'CMS_INITIAL_ADMIN_PASSWORD',
+      name: 'Admin',
+      role: 'admin'
+    });
+    const seededSuperAdmin = await seedConfiguredUser({
+      emailKey: 'CMS_INITIAL_SUPERADMIN_EMAIL',
+      passwordKey: 'CMS_INITIAL_SUPERADMIN_PASSWORD',
+      name: 'Super Admin',
+      role: 'superadmin'
+    });
+    if (existingUsers.length === 0 && !seededAdmin && !seededSuperAdmin) {
+      throw new Error('No Admin account exists. Configure CMS_INITIAL_SUPERADMIN_EMAIL and CMS_INITIAL_SUPERADMIN_PASSWORD, then run db:init.');
     }
 
     // 10. Seed Sample Dynamic Page

@@ -86,6 +86,10 @@ export const getAllEnquiries = async (req, res) => {
       params.push(term, term, term, term);
     }
 
+    if (req.user?.role !== 'superadmin') {
+      conditions.push("(status IS NULL OR status <> 'archived')");
+    }
+
     if (conditions.length > 0) {
       query += ' WHERE ' + conditions.join(' AND ');
     }
@@ -105,6 +109,10 @@ export const updateEnquiryStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const { status, admin_notes } = req.body;
+
+    if (status !== undefined && !['new', 'contacted', 'in_progress', 'converted', 'closed', 'archived'].includes(status)) {
+      return res.status(400).json({ error: 'Lead status is invalid.' });
+    }
 
     const updates = [];
     const params = [];
