@@ -58,6 +58,29 @@ The backend uses MySQL to store application data, including:
 - Navigation menus
 - Global settings
 
+### Existing cPanel database deployment
+
+The current CMS is compatible with the existing `praveenj_mainadmin` database. It must contain the `users`, `pages`, `enquiries`, `blogs`, `navigation_menus`, and `global_settings` tables with the columns used by this API. JSON content columns may be MySQL `JSON` or text columns containing valid JSON; the API handles both formats.
+
+Database mode now fails during startup if the database settings are missing, `DB_NAME` is not `praveenj_mainadmin`, the connection is unavailable, or required CMS columns are absent. The health endpoint returns HTTP 503 when the configured database becomes unavailable. No schema initialization or migration is required for the supplied schema.
+Both Vercel API entry points in this repository apply these checks.
+
+For the deployed Admin API, configure these server-side environment variables in the hosting project:
+
+```dotenv
+CMS_MOCK_MODE=false
+DB_HOST=<reachable-cPanel-MySQL-host>
+DB_PORT=3306
+DB_USER=<least-privilege-cPanel-database-user>
+DB_PASSWORD=<database-password>
+DB_NAME=praveenj_mainadmin
+JWT_SECRET=<unique-random-secret-at-least-32-bytes>
+```
+
+For Vercel, `DB_HOST` must be a reachable cPanel MySQL hostname, not `localhost`; cPanel remote MySQL access and any required network allowlisting must also be configured. Keep database credentials only in the backend deployment environment. Do not run `npm run db:init` against this existing database.
+
+Local development should continue using `CMS_MOCK_MODE=true`; do not point local applications at production MySQL.
+
 ## Related Repository
 
 **Main Website:** `praveen-jain-associates-website`

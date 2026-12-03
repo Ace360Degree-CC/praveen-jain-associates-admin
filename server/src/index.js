@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { isProductionJwtSecret } from './auth/tokenConfig.js';
+import { getCmsDatabaseConfig } from './db/databaseConfig.js';
 
 dotenv.config();
 
@@ -31,11 +32,19 @@ if (mockMode) {
   }
 }
 
+if (!mockMode) getCmsDatabaseConfig();
+
 const routes = mockMode
   ? await import('./routes/mockApi.js')
   : await import('./routes/api.js');
 
 if (mockMode) await routes.initializeMockApi();
+let databasePool;
+if (!mockMode) {
+  const { default: pool, assertCmsDatabaseReady } = await import('./db/connection.js');
+  await assertCmsDatabaseReady(pool);
+  databasePool = pool;
+}
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -50,7 +59,21 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Health Check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  if (databasePool) {
+    try {
+      await databasePool.query('SELECT 1');
+    } catch (error) {
+      console.error('CMS database health check failed:', error);
+      return res.status(503).json({
+        status: 'error',
+        service: 'Praveen J & Associates CMS API',
+        mode: 'database',
+        error: 'Configured CMS database is unavailable.'
+      });
+    }
+  }
+
   res.json({
     status: 'ok',
     service: 'Praveen J & Associates CMS API',
