@@ -272,6 +272,7 @@ test('Contact Us pages and global contact settings persist without replacing oth
   });
   await store.updateSettings({ contact_phone: '+91 8169887643', ga_tracking_id: 'G-LOCAL' });
   await store.updateSettings({ contact_email: 'contact@example.com' });
+  await store.updateSettings({ social_linkedin_url: 'https://www.linkedin.com/company/example' });
 
   const restartedStore = createHomepageStore({ dataFilePath: join(directory, 'cms-data.json') });
   await restartedStore.initialize();
@@ -282,7 +283,8 @@ test('Contact Us pages and global contact settings persist without replacing oth
   assert.deepEqual(await restartedStore.getSettings(), {
     contact_phone: '+91 8169887643',
     ga_tracking_id: 'G-LOCAL',
-    contact_email: 'contact@example.com'
+    contact_email: 'contact@example.com',
+    social_linkedin_url: 'https://www.linkedin.com/company/example'
   });
   await assert.rejects(
     restartedStore.updateSettings({ contact_phone: 'javascript:alert(1)' }),
@@ -365,12 +367,37 @@ test('branding settings validate safe URLs and bounded logo dimensions', () => {
   assert.throws(() => validateGlobalSettings({ header_logo_height: '200' }), /between 24 and 96/);
 });
 
-test('public settings expose approved contact and branding keys only', () => {
+test('social profile settings accept approved HTTPS domains and reject unsafe destinations', () => {
+  const settings = validateGlobalSettings({
+    social_linkedin_url: 'https://www.linkedin.com/company/example',
+    social_instagram_url: 'https://instagram.com/example',
+    social_facebook_url: 'https://m.facebook.com/example',
+    social_youtube_url: 'https://www.youtube.com/@example'
+  });
+  assert.equal(settings.social_linkedin_url, 'https://www.linkedin.com/company/example');
+  assert.equal(settings.social_instagram_url, 'https://instagram.com/example');
+  assert.equal(settings.social_facebook_url, 'https://m.facebook.com/example');
+  assert.equal(settings.social_youtube_url, 'https://www.youtube.com/@example');
+  assert.throws(
+    () => validateGlobalSettings({ social_instagram_url: 'https://instagram.com.evil.example/profile' }),
+    /valid HTTPS profile URL/
+  );
+  assert.throws(
+    () => validateGlobalSettings({ social_facebook_url: 'http://facebook.com/example' }),
+    /valid HTTPS profile URL/
+  );
+});
+
+test('public settings expose approved contact, social, and branding keys only', () => {
   const settings = selectPublicSettings({
     contact_phone: '+91 8169887643',
     whatsapp_number: '+91 8169887643',
     contact_email: 'office@example.com',
     office_address: 'Malad West\nMumbai',
+    social_linkedin_url: 'https://www.linkedin.com/company/example',
+    social_instagram_url: 'https://www.instagram.com/example',
+    social_facebook_url: 'https://www.facebook.com/example',
+    social_youtube_url: 'https://www.youtube.com/@example',
     site_name: 'Praveen Jain Advisors',
     site_logo_url: 'https://cdn.example.com/logo.png',
     footer_logo_height: '48',
@@ -383,6 +410,10 @@ test('public settings expose approved contact and branding keys only', () => {
     whatsapp_number: '+91 8169887643',
     contact_email: 'office@example.com',
     office_address: 'Malad West\nMumbai',
+    social_linkedin_url: 'https://www.linkedin.com/company/example',
+    social_instagram_url: 'https://www.instagram.com/example',
+    social_facebook_url: 'https://www.facebook.com/example',
+    social_youtube_url: 'https://www.youtube.com/@example',
     site_name: 'Praveen Jain Advisors',
     site_logo_url: 'https://cdn.example.com/logo.png',
     footer_logo_height: '48'

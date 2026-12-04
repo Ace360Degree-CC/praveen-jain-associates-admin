@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import api from '../api/client';
-import { Save, Phone, MapPin, Image, Upload } from 'lucide-react';
+import { Save, Phone, MapPin, Image, Upload, Share2 } from 'lucide-react';
 
 type BrandingImageField = 'site_logo_url' | 'footer_logo_url' | 'favicon_url';
 
@@ -55,6 +55,10 @@ export const Settings: React.FC = () => {
     whatsapp_number: '',
     contact_email: '',
     office_address: '',
+    social_linkedin_url: '',
+    social_instagram_url: '',
+    social_facebook_url: '',
+    social_youtube_url: '',
     ga_tracking_id: 'G-XXXXXXXXXX',
     banner_announcement: '🔥 2026 Special Offer: Get 20% off on complete MCA Annual Filing Packages!',
   });
@@ -163,7 +167,7 @@ export const Settings: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Global Site Settings</h1>
-          <p className="text-xs text-slate-500 mt-1">Configure website branding, global contact details, and announcement settings.</p>
+          <p className="text-xs text-slate-500 mt-1">Configure website branding, global contact details, and social links.</p>
         </div>
 
         <button
@@ -174,6 +178,15 @@ export const Settings: React.FC = () => {
           <Save className="w-4 h-4" />
           <span>{saving ? 'Saving...' : 'Save Settings'}</span>
         </button>
+      </div>
+
+      <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs leading-relaxed text-blue-900">
+        <p>
+          Update the main website name, logos and favicon, contact details, WhatsApp number, and footer social links here. Save your changes; the website displays them after it reloads.
+        </p>
+        <p className="mt-1 text-blue-800">
+          Note: Google Analytics and announcement-banner settings are saved here but are not currently connected to the public website.
+        </p>
       </div>
 
       {errorMessage && (
@@ -375,6 +388,37 @@ export const Settings: React.FC = () => {
             onChange={(e) => setSettings({ ...settings, banner_announcement: e.target.value })}
             className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 outline-none focus:bg-white focus:border-red-500"
           />
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-5 shadow-xs">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center space-x-2 border-b border-slate-100 pb-3">
+          <Share2 className="w-4 h-4 text-red-600" />
+          <span>Social Media Links</span>
+        </h2>
+        <p className="text-[11px] leading-relaxed text-slate-500">
+          Add the official HTTPS profile links shown by the social icons in the website footer. Leave a field empty to hide that icon.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {([
+            ['social_linkedin_url', 'LinkedIn', 'https://www.linkedin.com/company/your-company'],
+            ['social_instagram_url', 'Instagram', 'https://www.instagram.com/your-account'],
+            ['social_facebook_url', 'Facebook', 'https://www.facebook.com/your-page'],
+            ['social_youtube_url', 'YouTube', 'https://www.youtube.com/@your-channel'],
+          ] as const).map(([field, label, placeholder]) => (
+            <label key={field} className="block text-xs font-semibold text-slate-700">
+              {label} profile URL
+              <input
+                type="url"
+                maxLength={2048}
+                value={settings[field]}
+                onChange={(event) => setSettings({ ...settings, [field]: event.target.value })}
+                placeholder={placeholder}
+                className="mt-1 w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 outline-none focus:bg-white focus:border-red-500"
+              />
+            </label>
+          ))}
         </div>
       </div>
     </div>

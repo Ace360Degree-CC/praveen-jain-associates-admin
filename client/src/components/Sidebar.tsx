@@ -7,7 +7,12 @@ import {
   LogOut, 
   PlusCircle,
   Menu,
-  X
+  X,
+  Home,
+  ShieldCheck,
+  Images,
+  MessageCircle,
+  Share2
 } from 'lucide-react';
 
 import { getCurrentUser, isSuperAdmin } from '../utils/auth';
@@ -35,6 +40,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose, onTogg
     { label: 'My Profile', path: '/profile', icon: UserCircle },
   ];
 
+  const cmsNavItems = [
+    { label: 'Edit Homepage', path: '/pages/builder/homepage', icon: Home },
+    { label: 'Edit Contact Us', path: '/pages/builder/contact-us', icon: FileText },
+    { label: 'Edit Privacy Policy', path: '/pages/builder/privacy-policy', icon: ShieldCheck },
+    { label: 'Edit Photos & Videos', path: '/pages/builder/photos-videos', icon: Images },
+    { label: 'Edit Consultation', path: '/pages/builder/consultation', icon: MessageCircle },
+    { label: 'Global Site Settings', path: '/settings', icon: Share2 },
+  ];
+
   return (
     <>
       {/* Mobile backdrop overlay */}
@@ -51,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose, onTogg
           isOpen ? 'translate-x-0 md:ml-0' : '-translate-x-full md:-ml-64'
         }`}
       >
-        <div>
+        <div className="min-h-0 overflow-y-auto">
           {/* Brand Header */}
           <div className="p-6 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center space-x-3">
@@ -90,13 +104,58 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose, onTogg
 
           {/* Navigation List */}
           <nav className="px-3 py-2 space-y-1">
-            {navItems.map((item) => {
+            {navItems.slice(0, 2).map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
                   key={item.path}
                   to={item.path}
-                  end={item.path === '/'}
+                  end
+                  onClick={() => onClose?.()}
+                  className={({ isActive }) =>
+                    `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'bg-red-50 text-red-700 border border-red-200 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+            <p className="px-3.5 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Website Content
+            </p>
+            {cmsNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => onClose?.()}
+                  className={({ isActive }) =>
+                    `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'bg-red-50 text-red-700 border border-red-200 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+            <div className="my-2 border-t border-slate-100" />
+            {navItems.slice(2).map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end
                   onClick={() => onClose?.()}
                   className={({ isActive }) =>
                     `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${

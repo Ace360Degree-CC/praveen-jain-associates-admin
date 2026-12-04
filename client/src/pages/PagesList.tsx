@@ -10,7 +10,6 @@ import {
   Filter,
   Eye,
   EyeOff,
-  Home
 } from 'lucide-react';
 import { isSuperAdmin } from '../utils/auth';
 
@@ -81,42 +80,7 @@ export const PagesList: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">CMS Pages ({pages.length})</h1>
           <p className="text-xs text-slate-500 mt-1">Edit any existing website page or manage visibility without code.</p>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <NavLink
-            to="/pages/builder/homepage"
-            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
-          >
-            <Home className="w-4 h-4" />
-            <span>Edit Homepage</span>
-          </NavLink>
-          <NavLink
-            to="/pages/builder/contact-us"
-            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
-          >
-            <FileText className="w-4 h-4" />
-            <span>Edit Contact Us</span>
-          </NavLink>
-          <NavLink
-            to="/pages/builder/privacy-policy"
-            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
-          >
-            <FileText className="w-4 h-4" />
-            <span>Edit Privacy Policy</span>
-          </NavLink>
-          <NavLink
-            to="/pages/builder/photos-videos"
-            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
-          >
-            <FileText className="w-4 h-4" />
-            <span>Edit Photos & Videos</span>
-          </NavLink>
-          <NavLink
-            to="/pages/builder/consultation"
-            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 font-bold px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs transition-all cursor-pointer"
-          >
-            <FileText className="w-4 h-4" />
-            <span>Edit Consultation</span>
-          </NavLink>
+        <div className="flex items-center justify-end gap-2">
           {superAdmin && (
             <NavLink
               to="/pages/builder/new"

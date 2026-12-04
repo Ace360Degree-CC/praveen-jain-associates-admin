@@ -58,6 +58,28 @@ const OFFICE_ADDRESS_FIELD_LIMITS = {
 const emptyOfficeAddressFields = () =>
   Object.fromEntries(Object.keys(OFFICE_ADDRESS_FIELD_LIMITS).map((field) => [field, '']));
 
+const SOCIAL_SETTING_DOMAINS = {
+  social_linkedin_url: ['linkedin.com'],
+  social_instagram_url: ['instagram.com'],
+  social_facebook_url: ['facebook.com'],
+  social_youtube_url: ['youtube.com']
+};
+
+const isAllowedSocialUrl = (value, domains) => {
+  if (typeof value !== 'string' || value.length > 2048 || value !== value.trim() || /[\u0000-\u0020\\]/.test(value)) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' &&
+      domains.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`)) &&
+      !url.username &&
+      !url.password;
+  } catch {
+    return false;
+  }
+};
+
 export const normalizeOfficeAddressFields = (value) => {
   if (!isRecord(value) ||
     Object.keys(value).length !== Object.keys(OFFICE_ADDRESS_FIELD_LIMITS).length ||
@@ -593,6 +615,10 @@ export const validateGlobalSettings = (settings) => {
     if (key === 'contact_email' && text !== '' &&
       !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(text)) {
       throw invalidInput('contact_email must be a valid email address.');
+    }
+    if (Object.hasOwn(SOCIAL_SETTING_DOMAINS, key) && text !== '' &&
+      !isAllowedSocialUrl(text, SOCIAL_SETTING_DOMAINS[key])) {
+      throw invalidInput(`${key} must be a valid HTTPS profile URL for its social platform.`);
     }
     if (key === 'office_address') {
       if (text.startsWith(OFFICE_ADDRESS_STORAGE_PREFIX)) {

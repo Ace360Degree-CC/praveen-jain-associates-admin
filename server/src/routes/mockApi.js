@@ -28,7 +28,17 @@ const asyncRoute = (handler) => (req, res, next) => {
   Promise.resolve(handler(req, res, next)).catch(next);
 };
 
-const PUBLIC_SETTING_KEYS = ['contact_phone', 'whatsapp_number', 'contact_email', 'office_address', ...PUBLIC_BRANDING_SETTING_KEYS];
+const PUBLIC_SETTING_KEYS = [
+  'contact_phone',
+  'whatsapp_number',
+  'contact_email',
+  'office_address',
+  'social_linkedin_url',
+  'social_instagram_url',
+  'social_facebook_url',
+  'social_youtube_url',
+  ...PUBLIC_BRANDING_SETTING_KEYS
+];
 export const selectPublicSettings = (settings) => Object.fromEntries(
   PUBLIC_SETTING_KEYS
     .filter((key) => Object.hasOwn(settings, key))

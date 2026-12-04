@@ -14,6 +14,10 @@ const PUBLIC_SETTING_KEYS = [
   'whatsapp_number',
   'contact_email',
   'office_address',
+  'social_linkedin_url',
+  'social_instagram_url',
+  'social_facebook_url',
+  'social_youtube_url',
   ...PUBLIC_BRANDING_SETTING_KEYS
 ];
 
