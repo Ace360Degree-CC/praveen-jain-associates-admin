@@ -711,13 +711,14 @@ const validateHomepageBlockData = (block) => {
       );
     case 'businessPackages':
       return Array.isArray(data.packages) && data.packages.every((item) =>
-        isRecord(item) &&
-        isText(item.name) &&
-        isText(item.description) &&
-        isTextArray(item.benefits) &&
-        isText(item.ctaText) &&
-        isText(item.ctaTarget) &&
-        isSafeTarget(item.ctaTarget)
+        (isText(item) && item.trim() !== '') ||
+        (isRecord(item) &&
+          isText(item.name) &&
+          isText(item.description) &&
+          isTextArray(item.benefits) &&
+          isText(item.ctaText) &&
+          isText(item.ctaTarget) &&
+          isSafeTarget(item.ctaTarget))
       );
     case 'whyChooseUs':
       return isObjectArray(data.reasons, ['title', 'detail']);
@@ -916,23 +917,26 @@ export const createHomepageStore = ({ dataFilePath = DEFAULT_DATA_FILE } = {}) =
     return store;
   });
 
-  const listPages = async () => {
+  const listPages = async ({ includeTrash = false } = {}) => {
     const store = await readStore();
-    return store.pages.map(({ id, title, slug, status, template, created_at, updated_at }) => ({
-      id,
-      title,
-      slug,
-      status,
-      template,
-      created_at,
-      updated_at
-    }));
+    return store.pages
+      .filter((page) => includeTrash || !page.deleted_at)
+      .map(({ id, title, slug, status, template, deleted_at, created_at, updated_at }) => ({
+        id,
+        title,
+        slug,
+        status,
+        template,
+        deleted_at: deleted_at || null,
+        created_at,
+        updated_at
+      }));
   };
 
-  const getPageBySlug = async (slug) => {
+  const getPageBySlug = async (slug, { includeTrash = false } = {}) => {
     const store = await readStore();
     const page = store.pages.find((entry) => entry.slug === slug);
-    if (!page) return null;
+    if (!page || (page.deleted_at && !includeTrash)) return null;
     if (page.slug === 'homepage') {
       return normalizeHomepage(page, { requirePublishable: page.status === 'published' });
     }
@@ -1001,6 +1005,7 @@ export const createHomepageStore = ({ dataFilePath = DEFAULT_DATA_FILE } = {}) =
     const index = store.pages.findIndex((entry) => String(entry.id) === String(id));
     if (index < 0) return null;
     const previous = store.pages[index];
+    if (previous.deleted_at) return null;
     if (previous.slug === 'homepage' && input.slug !== undefined && input.slug !== 'homepage') {
       throw new Error('The reserved homepage slug cannot be changed.');
     }
@@ -1067,10 +1072,27 @@ export const createHomepageStore = ({ dataFilePath = DEFAULT_DATA_FILE } = {}) =
     const store = await readStore();
     const index = store.pages.findIndex((entry) => String(entry.id) === String(id));
     if (index < 0) return false;
-    if (['homepage', 'contact-us', 'privacy-policy', 'photos-videos', 'consultation'].includes(store.pages[index].slug)) {
-      throw invalidInput('The homepage, Contact Us, Privacy Policy, Photos & Videos, and Consultation pages are reserved and cannot be deleted.');
-    }
     store.pages.splice(index, 1);
+    await writeStore(store);
+    return true;
+  });
+
+  const archivePage = (id) => serializeWrite(async () => {
+    const store = await readStore();
+    const page = store.pages.find((entry) => String(entry.id) === String(id));
+    if (!page || page.deleted_at) return false;
+    page.deleted_at = new Date().toISOString();
+    page.updated_at = page.deleted_at;
+    await writeStore(store);
+    return true;
+  });
+
+  const restorePage = (id) => serializeWrite(async () => {
+    const store = await readStore();
+    const page = store.pages.find((entry) => String(entry.id) === String(id));
+    if (!page || !page.deleted_at) return false;
+    delete page.deleted_at;
+    page.updated_at = new Date().toISOString();
     await writeStore(store);
     return true;
   });
@@ -1126,6 +1148,8 @@ export const createHomepageStore = ({ dataFilePath = DEFAULT_DATA_FILE } = {}) =
     createPage,
     updatePage,
     deletePage,
+    archivePage,
+    restorePage,
     resetHomepage,
     getSettings,
     updateSettings

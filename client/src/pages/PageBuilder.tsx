@@ -18,10 +18,7 @@ import { HomepageSectionEditor } from '../components/HomepageSectionEditor';
 import { ContactUsBlockEditor } from '../components/ContactUsBlockEditor';
 import { PhotosVideosBlockEditor } from '../components/PhotosVideosBlockEditor';
 import { ConsultationBlockEditor } from '../components/ConsultationBlockEditor';
-import { createDefaultPrivacyPolicyContent } from '../data/privacyPolicyContent';
-import { createDefaultPhotosVideosContent } from '../data/photosVideosContent';
-import { createDefaultConsultationContent } from '../data/consultationContent';
-import { getCurrentUser, isSuperAdmin } from '../utils/auth';
+import { isSuperAdmin } from '../utils/auth';
 
 interface Block {
   id: string;
@@ -29,6 +26,14 @@ interface Block {
   data: any;
   visibility?: boolean;
   order?: number;
+}
+
+interface WebsitePageTemplate {
+  title: string;
+  slug: string;
+  meta_title: string;
+  meta_description: string;
+  blocks_json: Block[];
 }
 
 const HOMEPAGE_SECTION_TYPES: Block['type'][] = [
@@ -42,34 +47,6 @@ const HOMEPAGE_SECTION_TYPES: Block['type'][] = [
   'consultationCTA',
   'finalCTA'
 ];
-
-const createEmptyHomepageBlocks = (): Block[] => [
-  { id: 'hero', type: 'hero', order: 0, visibility: true, data: { badge: '', heading: '', highlightedText: '', description: '', bulletPoints: [], trustMetrics: [], primaryCtaLabel: '', primaryCtaTarget: '#lead', whatsappCtaLabel: '', whatsappTarget: 'https://wa.me/918169887643', servicesCtaLabel: '', servicesTarget: '#services', imageRef: '', imageAlt: '', videoUrl: '' } },
-  { id: 'core-services', type: 'coreServices', order: 1, visibility: true, data: { heading: '', groups: [] } },
-  { id: 'business-packages', type: 'businessPackages', order: 2, visibility: true, data: { heading: '', description: '', packages: [] } },
-  { id: 'why-choose-us', type: 'whyChooseUs', order: 3, visibility: true, data: { heading: '', description: '', reasons: [], closingStatement: '' } },
-  { id: 'about-snapshot', type: 'aboutSnapshot', order: 4, visibility: true, data: { imageRef: '', imageAlt: '', heading: '', description: '', linkLabel: '', linkTarget: '/about' } },
-  { id: 'free-tools', type: 'freeTools', order: 5, visibility: true, data: { heading: '', description: '', tools: [] } },
-  { id: 'reviews', type: 'reviews', order: 6, visibility: true, data: { rating: 5, ctaText: '', ctaTarget: 'https://wa.me/918169887643', reviews: [] } },
-  { id: 'consultation-cta', type: 'consultationCTA', order: 7, visibility: true, data: { heading: '', description: '', ctaLabel: '' } },
-  { id: 'final-cta', type: 'finalCTA', order: 8, visibility: true, data: { heading: '', description: '', ctaLabel: '' } }
-];
-
-const createEmptyContactUsBlock = (): Block => ({
-  id: 'contact-us-content',
-  type: 'contactUs',
-  visibility: true,
-  order: 0,
-  data: {
-    intro: { badge: '', heading: '', subheading: '', description: '', callCtaLabel: '', whatsappCtaLabel: '' },
-    heroForm: { heading: '', description: '', submitLabel: '' },
-    getInTouch: { heading: '', description: '', closingText: '' },
-    contactDetails: { heading: '', addressLabel: '', phoneLabel: '', emailLabel: '', hoursLabel: '', officeHours: '' },
-    map: { heading: '', description: '', embedUrl: '', linkLabel: '', directionsUrl: '' },
-    quickForm: { heading: '', description: '', submitLabel: '' },
-    finalCta: { heading: '', description: '', callCtaLabel: '', whatsappCtaLabel: '' }
-  }
-});
 
 const flattenText = (value: any): string[] => {
   if (typeof value === 'string') return value.trim() ? [value] : [];
@@ -101,6 +78,21 @@ export const PageBuilder: React.FC = () => {
   const [previewMode, setPreviewMode] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [loadingWebsiteContent, setLoadingWebsiteContent] = useState(false);
+
+  const applyWebsitePageTemplate = (page: WebsitePageTemplate, startAsDraft = false) => {
+    setTitle(page.title);
+    setSlug(page.slug);
+    setMetaTitle(page.meta_title || page.title);
+    setMetaDescription(page.meta_description || '');
+    setBlocks(page.blocks_json.map((block, index) => ({
+      ...block,
+      visibility: block.visibility === undefined ? true : block.visibility,
+      order: block.order === undefined ? index : block.order
+    })));
+    if (startAsDraft) setStatus('draft');
+    setPreviewMode(false);
+  };
 
   useEffect(() => {
     if (isContactUs) {
@@ -121,11 +113,6 @@ export const PageBuilder: React.FC = () => {
     }
     if (isHomepage) {
       fetchHomepageDetails();
-      return;
-    }
-    if (isNew && !isSuperAdmin()) {
-      alert('Permission denied: Only Super Admin can create new pages.');
-      navigate('/pages');
       return;
     }
     if (!isNew) {
@@ -219,16 +206,16 @@ export const PageBuilder: React.FC = () => {
       setMetaTitle(page.meta_title || page.title || '');
       setMetaDescription(page.meta_description || '');
       setStatus(page.status || 'draft');
-      setBlocks(page.blocks_json || [createEmptyContactUsBlock()]);
+      setBlocks(page.blocks_json || []);
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
-        setTitle('Contact Us');
-        setSlug('contact-us');
-        setMetaTitle('');
-        setMetaDescription('');
-        setStatus('draft');
-        setBlocks([createEmptyContactUsBlock()]);
+        try {
+          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/contact-us');
+          applyWebsitePageTemplate(response.data, true);
+        } catch (templateError: any) {
+          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website content for Contact Us.');
+        }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Contact Us page content.');
       }
@@ -257,12 +244,12 @@ export const PageBuilder: React.FC = () => {
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
-        setTitle('Homepage');
-        setSlug('homepage');
-        setMetaTitle('');
-        setMetaDescription('');
-        setStatus('draft');
-        setBlocks(createEmptyHomepageBlocks());
+        try {
+          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/homepage');
+          applyWebsitePageTemplate(response.data, true);
+        } catch (templateError: any) {
+          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website homepage content.');
+        }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load homepage content.');
       }
@@ -283,28 +270,16 @@ export const PageBuilder: React.FC = () => {
       setMetaTitle(page.meta_title || page.title || '');
       setMetaDescription(page.meta_description || '');
       setStatus(page.status || 'draft');
-      setBlocks(page.blocks_json || [{
-        id: 'privacy-policy-content',
-        type: 'privacyPolicy',
-        visibility: true,
-        order: 0,
-        data: createDefaultPrivacyPolicyContent()
-      }]);
+      setBlocks(page.blocks_json || []);
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
-        setTitle('Privacy Policy');
-        setSlug('privacy-policy');
-        setMetaTitle('Privacy Policy - Praveen J & Associates');
-        setMetaDescription('Read the Privacy Policy of Praveen J & Associates to understand how we collect, use and protect your personal and financial information.');
-        setStatus('draft');
-        setBlocks([{
-          id: 'privacy-policy-content',
-          type: 'privacyPolicy',
-          visibility: true,
-          order: 0,
-          data: createDefaultPrivacyPolicyContent()
-        }]);
+        try {
+          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/privacy-policy');
+          applyWebsitePageTemplate(response.data, true);
+        } catch (templateError: any) {
+          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website Privacy Policy content.');
+        }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Privacy Policy content.');
       }
@@ -325,28 +300,16 @@ export const PageBuilder: React.FC = () => {
       setMetaTitle(page.meta_title || page.title || '');
       setMetaDescription(page.meta_description || '');
       setStatus(page.status || 'draft');
-      setBlocks(page.blocks_json || [{
-        id: 'photos-videos-content',
-        type: 'photosVideos',
-        visibility: true,
-        order: 0,
-        data: createDefaultPhotosVideosContent()
-      }]);
+      setBlocks(page.blocks_json || []);
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
-        setTitle('Photos & Videos');
-        setSlug('photos-videos');
-        setMetaTitle('Photos & Videos - Praveen J & Associates');
-        setMetaDescription('Photos and videos from Praveen J & Associates.');
-        setStatus('draft');
-        setBlocks([{
-          id: 'photos-videos-content',
-          type: 'photosVideos',
-          visibility: true,
-          order: 0,
-          data: createDefaultPhotosVideosContent()
-        }]);
+        try {
+          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/photos-videos');
+          applyWebsitePageTemplate(response.data, true);
+        } catch (templateError: any) {
+          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website gallery content.');
+        }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Photos & Videos content.');
       }
@@ -367,28 +330,16 @@ export const PageBuilder: React.FC = () => {
       setMetaTitle(page.meta_title || page.title || '');
       setMetaDescription(page.meta_description || '');
       setStatus(page.status || 'draft');
-      setBlocks(page.blocks_json || [{
-        id: 'consultation-content',
-        type: 'consultationPage',
-        visibility: true,
-        order: 0,
-        data: createDefaultConsultationContent()
-      }]);
+      setBlocks(page.blocks_json || []);
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
-        setTitle('Consultation');
-        setSlug('consultation');
-        setMetaTitle('Expert Tax & Business Consultation Services in India – Talk to CA Today | Praveen J & Associates');
-        setMetaDescription('Talk to experienced Chartered Accountants for expert guidance on tax, GST, company setup, and compliance. CA consultation services in India.');
-        setStatus('draft');
-        setBlocks([{
-          id: 'consultation-content',
-          type: 'consultationPage',
-          visibility: true,
-          order: 0,
-          data: createDefaultConsultationContent()
-        }]);
+        try {
+          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/consultation');
+          applyWebsitePageTemplate(response.data, true);
+        } catch (templateError: any) {
+          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website Consultation content.');
+        }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Consultation page content.');
       }
@@ -586,27 +537,34 @@ export const PageBuilder: React.FC = () => {
     return '';
   };
 
-  const handleResetHomepage = async () => {
-    if (!window.confirm('Restore the initial sample homepage? This replaces the current local homepage content.')) return;
-    setSaving(true);
+  const handleLoadWebsiteContent = async () => {
+    const templateSlug = isHomepage
+      ? 'homepage'
+      : isContactUs
+        ? 'contact-us'
+        : isPrivacyPolicy
+          ? 'privacy-policy'
+          : isPhotosVideos
+            ? 'photos-videos'
+            : isConsultation
+              ? 'consultation'
+              : null;
+    if (!templateSlug) return;
+    if (!window.confirm(
+      'Load the Website’s current bundled content into this editor? This replaces the values currently shown in the form only. The saved CMS content stays unchanged until you click Save.'
+    )) return;
+
+    setLoadingWebsiteContent(true);
     setErrorMessage('');
     setSaveMessage('');
     try {
-      const response = await api.post('/admin/homepage/reset');
-      const page = response.data.page;
-      setRecordId(page.id);
-      setTitle(page.title);
-      setSlug('homepage');
-      setMetaTitle(page.meta_title || page.title);
-      setMetaDescription(page.meta_description || '');
-      setStatus(page.status);
-      setBlocks(page.blocks_json);
-      setSaveMessage('Sample homepage restored.');
-      setPreviewMode(false);
+      const response = await api.get<WebsitePageTemplate>(`/admin/pages/templates/${templateSlug}`);
+      applyWebsitePageTemplate(response.data);
+      setSaveMessage('Website content loaded into the editor. It is not saved until you click Save.');
     } catch (error: any) {
-      setErrorMessage(error.response?.data?.error || 'Failed to restore the sample homepage.');
+      setErrorMessage(error.response?.data?.error || 'Unable to load current Website content.');
     } finally {
-      setSaving(false);
+      setLoadingWebsiteContent(false);
     }
   };
 
@@ -742,7 +700,18 @@ export const PageBuilder: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {isDedicatedCmsPage && (
+            <button
+              type="button"
+              onClick={handleLoadWebsiteContent}
+              disabled={loadingWebsiteContent}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RotateCcw className="h-4 w-4" />
+              {loadingWebsiteContent ? 'Loading Website Content...' : 'Load Website Content'}
+            </button>
+          )}
           {isDedicatedCmsPage && (
             <button
               type="button"
@@ -758,8 +727,8 @@ export const PageBuilder: React.FC = () => {
             onChange={(e) => setStatus(e.target.value)}
             className="bg-white border border-slate-200 text-xs font-semibold text-slate-800 px-3 py-2.5 rounded-xl outline-none shadow-xs"
           >
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
+            <option value="published">Published — visible on Website</option>
+            <option value="draft">Draft — hidden; Website fallback shown</option>
           </select>
 
           <button
@@ -772,6 +741,12 @@ export const PageBuilder: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {isDedicatedCmsPage && (
+        <p className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-relaxed text-blue-900">
+          Published pages use CMS content. Saving as Draft keeps the CMS content in Admin and lets the Website show its bundled fallback. Loading Website Content changes this editor only; use Save to store or publish it.
+        </p>
+      )}
 
       {errorMessage && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
@@ -907,18 +882,8 @@ export const PageBuilder: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <div>
             <h2 className="text-sm font-bold text-slate-900">Homepage sections</h2>
-            <p className="mt-1 text-xs text-slate-500">Reorder sections, manage visibility, and edit each section’s content.</p>
+            <p className="mt-1 text-xs text-slate-500">Reorder sections, hide or show each section on the Website, and edit its content.</p>
           </div>
-          {getCurrentUser()?.mockMode && (
-            <button
-              type="button"
-              onClick={handleResetHomepage}
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-            >
-              <RotateCcw className="h-4 w-4" /> Restore Sample
-            </button>
-          )}
         </div>
       )}
 
@@ -1022,14 +987,20 @@ export const PageBuilder: React.FC = () => {
                           ? { ...item, visibility: item.visibility === false }
                           : item))}
                         className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
-                        aria-label={`${block.visibility === false ? 'Show' : 'Hide'} ${block.type} section`}
+                        aria-label={`${block.visibility === false ? 'Show' : 'Hide'} ${block.type} section on Website`}
                       >
                         {block.visibility === false ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                        {block.visibility === false ? 'Show' : 'Hide'}
+                        {block.visibility === false ? 'Show on Website' : 'Hide on Website'}
                       </button>
                     ) : (
-                      <button onClick={() => removeBlock(block.id)} className="p-1.5 text-slate-400 hover:text-red-600 cursor-pointer">
+                      <button
+                        type="button"
+                        onClick={() => removeBlock(block.id)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600"
+                        aria-label={`Remove ${block.type} section`}
+                      >
                         <Trash2 className="w-4 h-4" />
+                        Remove section
                       </button>
                     )}
                   </>

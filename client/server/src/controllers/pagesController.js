@@ -3,7 +3,13 @@ import pool from '../db/connection.js';
 // Get all pages (Admin List)
 export const getAllPages = async (req, res) => {
   try {
-    const [pages] = await pool.query('SELECT id, title, slug, status, template, created_at, updated_at FROM pages ORDER BY updated_at DESC');
+    const includeTrash = req.user?.role === 'superadmin';
+    const [pages] = await pool.query(
+      `SELECT id, title, slug, status, template, deleted_at, created_at, updated_at
+       FROM pages
+       ${includeTrash ? '' : 'WHERE deleted_at IS NULL'}
+       ORDER BY updated_at DESC`
+    );
     res.json(pages);
   } catch (error) {
     console.error('Error fetching pages:', error);
@@ -15,7 +21,11 @@ export const getAllPages = async (req, res) => {
 export const getPageBySlug = async (req, res) => {
   try {
     const { slug } = req.params;
-    const [pages] = await pool.query('SELECT * FROM pages WHERE slug = ?', [slug]);
+    const [pages] = await pool.query(
+      `SELECT * FROM pages
+       WHERE slug = ? AND status = 'published' AND deleted_at IS NULL`,
+      [slug]
+    );
     
     if (pages.length === 0) {
       return res.status(404).json({ error: 'Page not found' });
@@ -38,10 +48,6 @@ export const getPageBySlug = async (req, res) => {
 // Create new page (No-Code Page Creator - Super Admin Only)
 export const createPage = async (req, res) => {
   try {
-    if (req.user?.role !== 'superadmin') {
-      return res.status(403).json({ error: 'Permission denied: Only Super Admin can create new pages.' });
-    }
-
     const { title, slug, meta_title, meta_description, status, template, blocks } = req.body;
 
     if (!title || !slug) {
@@ -84,7 +90,10 @@ export const updatePage = async (req, res) => {
     const { id } = req.params;
     const { title, slug, meta_title, meta_description, status, template, blocks } = req.body;
 
-    const [existing] = await pool.query('SELECT id FROM pages WHERE id = ?', [id]);
+    const [existing] = await pool.query(
+      'SELECT id FROM pages WHERE id = ? AND deleted_at IS NULL',
+      [id]
+    );
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Page not found' });
     }
@@ -136,5 +145,33 @@ export const deletePage = async (req, res) => {
   } catch (error) {
     console.error('Error deleting page:', error);
     res.status(500).json({ error: 'Failed to delete page' });
+  }
+};
+
+export const archivePage = async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      'UPDATE pages SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL',
+      [req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ error: 'Active page not found' });
+    return res.json({ message: 'Page moved to Trash.' });
+  } catch (error) {
+    console.error('Error moving page to trash:', error);
+    return res.status(500).json({ error: 'Failed to move page to Trash.' });
+  }
+};
+
+export const restorePage = async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      'UPDATE pages SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL',
+      [req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ error: 'Trashed page not found' });
+    return res.json({ message: 'Page restored.' });
+  } catch (error) {
+    console.error('Error restoring page:', error);
+    return res.status(500).json({ error: 'Failed to restore page.' });
   }
 };

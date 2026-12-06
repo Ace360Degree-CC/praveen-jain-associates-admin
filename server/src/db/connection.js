@@ -1,8 +1,8 @@
 import mysql from 'mysql2/promise';
-import dotenv from 'dotenv';
+import { loadEnv } from '../loadEnv.js';
 import { CMS_DATABASE_NAME, getCmsDatabaseConfig } from './databaseConfig.js';
 
-dotenv.config();
+loadEnv();
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST?.trim(),
@@ -19,9 +19,9 @@ const pool = mysql.createPool({
   multipleStatements: true
 });
 
-const REQUIRED_CMS_COLUMNS = {
+export const REQUIRED_CMS_COLUMNS = {
   users: ['id', 'name', 'email', 'password_hash', 'role', 'created_at', 'updated_at'],
-  pages: ['id', 'title', 'slug', 'meta_title', 'meta_description', 'status', 'template', 'blocks_json', 'created_at', 'updated_at'],
+  pages: ['id', 'title', 'slug', 'meta_title', 'meta_description', 'status', 'template', 'blocks_json', 'deleted_at', 'created_at', 'updated_at'],
   enquiries: [
     'id', 'name', 'phone', 'email', 'service_name', 'message', 'source_type', 'form_name',
     'cta_name', 'cta_location', 'page_title', 'page_url', 'page_path', 'utm_source', 'utm_medium',
@@ -29,7 +29,7 @@ const REQUIRED_CMS_COLUMNS = {
   ],
   blogs: [
     'id', 'title', 'slug', 'category', 'read_time', 'author', 'excerpt', 'quick_answer',
-    'content_json', 'seo_title', 'meta_description', 'status', 'created_at', 'updated_at'
+    'content_json', 'seo_title', 'meta_description', 'status', 'deleted_at', 'created_at', 'updated_at'
   ],
   navigation_menus: ['id', 'menu_key', 'menu_items_json', 'updated_at'],
   global_settings: ['id', 'setting_key', 'setting_value', 'category', 'updated_at']

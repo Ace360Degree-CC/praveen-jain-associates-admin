@@ -63,10 +63,11 @@ export const HomepageSectionEditor: React.FC<HomepageSectionEditorProps> = ({ da
               <button
                 type="button"
                 onClick={() => updateAt(path, value.filter((_, itemIndex) => itemIndex !== index))}
-                className="mt-1 rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                className="mt-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
                 aria-label={`Remove ${label} ${index + 1}`}
               >
                 <Trash2 className="h-4 w-4" />
+                Remove
               </button>
             </div>
           ))}

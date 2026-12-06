@@ -1,8 +1,8 @@
 import express from 'express';
 import { login, getMe, updateProfile } from '../controllers/authController.js';
-import { getAllPages, getPageBySlug, createPage, updatePage, deletePage } from '../controllers/pagesController.js';
+import { getAllPages, getPageBySlug, createPage, updatePage, deletePage, archivePage, restorePage } from '../controllers/pagesController.js';
 import { submitEnquiry, getAllEnquiries, updateEnquiryStatus, deleteEnquiry } from '../controllers/enquiriesController.js';
-import { getAllBlogs, getPublicBlogs, getBlogBySlug, createBlog, updateBlog, deleteBlog } from '../controllers/blogsController.js';
+import { getAllBlogs, getAdminBlogById, getPublicBlogs, getBlogBySlug, createBlog, updateBlog, deleteBlog, archiveBlog, restoreBlog } from '../controllers/blogsController.js';
 import { getNavigation, updateNavigation } from '../controllers/navigationController.js';
 import { getSettings, getPublicSettings, updateSettings } from '../controllers/settingsController.js';
 import { uploadBrandingAsset } from '../controllers/brandingController.js';
@@ -32,6 +32,8 @@ router.get('/settings/public', getPublicSettings);
 router.get('/admin/pages', authenticateToken, getAllPages);
 router.post('/admin/pages', authenticateToken, createPage);
 router.put('/admin/pages/:id', authenticateToken, updatePage);
+router.patch('/admin/pages/:id/archive', authenticateToken, archivePage);
+router.patch('/admin/pages/:id/restore', authenticateToken, requireSuperAdmin, restorePage);
 router.delete('/admin/pages/:id', authenticateToken, requireSuperAdmin, deletePage);
 
 // Enquiries / Leads Management
@@ -41,8 +43,11 @@ router.delete('/admin/enquiries/:id', authenticateToken, requireSuperAdmin, dele
 
 // Blog Management
 router.get('/admin/blogs', authenticateToken, getAllBlogs);
+router.get('/admin/blogs/:id', authenticateToken, getAdminBlogById);
 router.post('/admin/blogs', authenticateToken, createBlog);
 router.put('/admin/blogs/:id', authenticateToken, updateBlog);
+router.patch('/admin/blogs/:id/archive', authenticateToken, archiveBlog);
+router.patch('/admin/blogs/:id/restore', authenticateToken, requireSuperAdmin, restoreBlog);
 router.delete('/admin/blogs/:id', authenticateToken, requireSuperAdmin, deleteBlog);
 
 // Navigation & Settings

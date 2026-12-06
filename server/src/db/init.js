@@ -1,16 +1,13 @@
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcryptjs';
-import dotenv from 'dotenv';
+import { loadEnv } from '../loadEnv.js';
+import { getCmsDatabaseConfig } from './databaseConfig.js';
 import { isValidEmail, isValidNewPassword, normalizeEmail } from '../auth/passwordPolicy.js';
 
-dotenv.config();
+loadEnv();
 
 async function initDatabase() {
-  const host = process.env.DB_HOST || 'localhost';
-  const port = parseInt(process.env.DB_PORT || '3306');
-  const user = process.env.DB_USER || 'root';
-  const password = process.env.DB_PASSWORD || '';
-  const dbName = process.env.DB_NAME || 'pjaa_cms';
+  const { host, port, user, password, database: dbName } = getCmsDatabaseConfig();
 
   console.log(`🔌 Connecting to MySQL server at ${host}:${port}...`);
 
@@ -60,6 +57,7 @@ async function initDatabase() {
         status VARCHAR(50) DEFAULT 'draft',
         template VARCHAR(50) DEFAULT 'builder',
         blocks_json JSON,
+        deleted_at TIMESTAMP NULL DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -108,6 +106,7 @@ async function initDatabase() {
         seo_title VARCHAR(255),
         meta_description TEXT,
         status VARCHAR(50) DEFAULT 'draft',
+        deleted_at TIMESTAMP NULL DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

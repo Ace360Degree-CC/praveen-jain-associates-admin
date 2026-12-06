@@ -63,7 +63,7 @@ test('homepage mock store persists updates and reset preserves other pages', asy
   assert.equal(storedData.pages.length, 6);
 });
 
-test('Consultation page validates publication content, persists changes, and remains reserved', async (t) => {
+test('Consultation page validates publication content and persists changes', async (t) => {
   const sample = createSampleConsultationPage();
   assert.equal(normalizeConsultationPage(sample).template, 'consultation');
   assert.equal(
@@ -102,7 +102,7 @@ test('Consultation page validates publication content, persists changes, and rem
   const persisted = await restartedStore.getPageBySlug('consultation');
   assert.equal(persisted.status, 'published');
   assert.equal(persisted.blocks_json[0].data.hero.heading, 'Updated Consultation heading');
-  await assert.rejects(restartedStore.deletePage(persisted.id), /reserved and cannot be deleted/);
+  assert.equal(await restartedStore.deletePage(persisted.id), true);
 });
 
 test('Privacy Policy sample validates, rejects unsafe content, and persists across restarts', async (t) => {
@@ -148,7 +148,7 @@ test('Privacy Policy sample validates, rejects unsafe content, and persists acro
   const persisted = await restartedStore.getPageBySlug('privacy-policy');
   assert.equal(persisted.status, 'published');
   assert.equal(persisted.blocks_json[0].data.hero.title, 'Updated privacy policy title');
-  await assert.rejects(restartedStore.deletePage(persisted.id), /reserved and cannot be deleted/);
+  assert.equal(await restartedStore.deletePage(persisted.id), true);
 });
 
 test('Photos & Videos validates safe media sources and persists published items', async (t) => {
@@ -157,6 +157,7 @@ test('Photos & Videos validates safe media sources and persists published items'
 
   const incomplete = structuredClone(sample);
   incomplete.status = 'published';
+  incomplete.blocks_json[0].data.items = [];
   assert.throws(
     () => normalizePhotosVideos(incomplete, { requirePublishable: true }),
     /needs a heading, description, and complete media items/
@@ -211,7 +212,26 @@ test('Photos & Videos validates safe media sources and persists published items'
   const persisted = await restartedStore.getPageBySlug('photos-videos');
   assert.equal(persisted.status, 'published');
   assert.equal(persisted.blocks_json[0].data.items[1].src, 'https://www.youtube.com/embed/Abc_123');
-  await assert.rejects(restartedStore.deletePage(persisted.id), /reserved and cannot be deleted/);
+  assert.equal(await restartedStore.deletePage(persisted.id), true);
+});
+
+test('mock pages can be temporarily trashed, restored, and then permanently deleted', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'pjaa-soft-delete-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const store = createHomepageStore({ dataFilePath: join(directory, 'cms-data.json') });
+  await store.initialize();
+  const { id } = await store.createPage({ title: 'Trash lifecycle', slug: 'trash-lifecycle' });
+
+  assert.equal(await store.archivePage(id), true);
+  assert.equal((await store.listPages()).some((page) => page.id === id), false);
+  assert.equal((await store.listPages({ includeTrash: true })).find((page) => page.id === id).deleted_at !== null, true);
+  assert.equal(await store.getPageBySlug('trash-lifecycle'), null);
+  assert.equal(await store.updatePage(id, { title: 'Should not update in Trash' }), null);
+
+  assert.equal(await store.restorePage(id), true);
+  assert.equal((await store.listPages()).some((page) => page.id === id), true);
+  assert.equal(await store.deletePage(id), true);
+  assert.equal((await store.listPages({ includeTrash: true })).some((page) => page.id === id), false);
 });
 
 test('homepage validation rejects unsafe URLs and incomplete published content', () => {

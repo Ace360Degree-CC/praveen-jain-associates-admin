@@ -1,10 +1,10 @@
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
+import { loadEnv } from './loadEnv.js';
 import { isProductionJwtSecret } from './auth/tokenConfig.js';
 import { getCmsDatabaseConfig } from './db/databaseConfig.js';
 
-dotenv.config();
+loadEnv();
 
 const mockMode = process.env.CMS_MOCK_MODE === 'true';
 const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';

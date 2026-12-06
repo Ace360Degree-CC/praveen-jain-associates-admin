@@ -10,6 +10,7 @@ import {
   Filter,
   Eye,
   EyeOff,
+  RotateCcw,
 } from 'lucide-react';
 import { isSuperAdmin } from '../utils/auth';
 
@@ -18,6 +19,7 @@ export const PagesList: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [showTrash, setShowTrash] = useState(false);
   const superAdmin = isSuperAdmin();
 
   useEffect(() => {
@@ -46,21 +48,37 @@ export const PagesList: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: number | string, title: string) => {
-    if (!superAdmin) {
-      alert('Only Super Admin can delete pages.');
-      return;
+  const handleArchive = async (id: number | string, title: string) => {
+    if (!window.confirm(`Move "${title}" to Trash? Super Admin can restore or permanently delete it.`)) return;
+    try {
+      await api.patch(`/admin/pages/${id}/archive`);
+      setPages((current) => current.filter((page) => page.id !== id));
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to move page to Trash.');
     }
-    if (!window.confirm(`Are you sure you want to delete the page "${title}"?`)) return;
+  };
+
+  const handleRestore = async (id: number | string) => {
+    try {
+      await api.patch(`/admin/pages/${id}/restore`);
+      setPages((current) => current.map((page) => page.id === id ? { ...page, deleted_at: null } : page));
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to restore page.');
+    }
+  };
+
+  const handlePermanentDelete = async (id: number | string, title: string) => {
+    if (!window.confirm(`Permanently delete "${title}"? This cannot be undone.`)) return;
     try {
       await api.delete(`/admin/pages/${id}`);
-      setPages(pages.filter((p) => p.id !== id));
+      setPages((current) => current.filter((page) => page.id !== id));
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Failed to delete page.');
+      alert(err.response?.data?.error || 'Failed to permanently delete page.');
     }
   };
 
   const filteredPages = pages.filter((p) => {
+    if (Boolean(p.deleted_at) !== showTrash) return false;
     const matchesSearch =
       p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.slug.toLowerCase().includes(searchTerm.toLowerCase());
@@ -77,11 +95,20 @@ export const PagesList: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">CMS Pages ({pages.length})</h1>
-          <p className="text-xs text-slate-500 mt-1">Edit any existing website page or manage visibility without code.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">CMS Pages ({filteredPages.length})</h1>
+          <p className="text-xs text-slate-500 mt-1">Admins can create, edit, publish, and move pages to Trash. Only Super Admin can permanently delete.</p>
         </div>
         <div className="flex items-center justify-end gap-2">
           {superAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowTrash((current) => !current)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Trash2 className="h-4 w-4" /> {showTrash ? 'Active Pages' : 'Trash'}
+            </button>
+          )}
+          {!showTrash && (
             <NavLink
               to="/pages/builder/new"
               className="bg-red-600 hover:bg-red-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-md shadow-red-600/20 flex items-center space-x-2 text-xs transition-all cursor-pointer"
@@ -150,7 +177,10 @@ export const PagesList: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {filteredPages.map((page) => (
                   <tr key={page.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">{page.title}</td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900">
+                      {page.title}
+                      {page.deleted_at && <span className="ml-2 text-[10px] font-semibold text-amber-700">IN TRASH</span>}
+                    </td>
                     <td className="py-3.5 px-4 text-red-600 font-mono text-[11px] font-semibold">
                       /{page.slug}
                     </td>
@@ -162,28 +192,30 @@ export const PagesList: React.FC = () => {
                     <td className="py-3.5 px-4">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          page.status === 'published'
+                          page.deleted_at
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : page.status === 'published'
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : 'bg-amber-50 text-amber-700 border border-amber-200'
                         }`}
                       >
-                        {page.status === 'published' ? 'PUBLISHED' : 'HIDDEN'}
+                        {page.deleted_at ? 'TRASHED' : page.status === 'published' ? 'PUBLISHED' : 'HIDDEN'}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end space-x-2">
                         {/* Edit Page */}
-                        <NavLink
+                        {!page.deleted_at && <NavLink
                           to={['contact-us', 'privacy-policy', 'photos-videos', 'consultation'].includes(page.slug) ? `/pages/builder/${page.slug}` : `/pages/builder/${page.id}`}
                           className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold flex items-center space-x-1 transition-colors"
                           title="Edit Page Content & Layout"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Edit</span>
-                        </NavLink>
+                        </NavLink>}
 
                         {/* Hide / Unhide Toggle */}
-                        <button
+                        {!page.deleted_at && <button
                           onClick={() => handleToggleStatus(page.id, page.status)}
                           className={`px-2.5 py-1.5 border rounded-lg text-xs font-bold flex items-center space-x-1 transition-colors ${
                             page.status === 'published'
@@ -203,16 +235,33 @@ export const PagesList: React.FC = () => {
                               <span>Unhide</span>
                             </>
                           )}
-                        </button>
+                        </button>}
 
-                        {/* Delete (Super Admin Only) */}
-                        {superAdmin && !['homepage', 'contact-us', 'privacy-policy', 'photos-videos', 'consultation'].includes(page.slug) && (
+                        {!page.deleted_at && (
                           <button
-                            onClick={() => handleDelete(page.id, page.title)}
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                            title="Delete Page (Super Admin Only)"
+                            onClick={() => handleArchive(page.id, page.title)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-50"
+                            title="Move page to Trash"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <EyeOff className="w-4 h-4" /> Trash
+                          </button>
+                        )}
+                        {superAdmin && page.deleted_at && (
+                          <button
+                            onClick={() => handleRestore(page.id)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                            title="Restore page"
+                          >
+                            <RotateCcw className="w-4 h-4" /> Restore
+                          </button>
+                        )}
+                        {superAdmin && (
+                          <button
+                            onClick={() => handlePermanentDelete(page.id, page.title)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50"
+                            title="Permanently delete page"
+                          >
+                            <Trash2 className="w-4 h-4" /> Delete forever
                           </button>
                         )}
                       </div>

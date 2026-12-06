@@ -120,12 +120,12 @@ export const createSampleHomepage = () => ({
       visibility: true,
       data: {
         heading: 'All-in-One Compliance Packages – Simple, Affordable & Hassle-Free',
-        description: 'Alag-alag services manage karna mushkil hota hai—isliye humne ready packages banaye hain jo complete compliance cover karte hain.',
+        description: 'Alag-alag services manage karna mushkil hota hai—isliye humne ready packages banaye hain jo complete compliance cover karte hain. 👉 One package = everything sorted',
         packages: [
-          { name: 'Proprietorship Packages', description: 'Support for proprietorship compliance.', benefits: ['Cost-effective', 'Dedicated CA support'], ctaText: 'View Packages', ctaTarget: '#lead' },
-          { name: 'Partnership Firm Packages', description: 'Support for partnership firm compliance.', benefits: ['Cost-effective', 'Timely filings'], ctaText: 'View Packages', ctaTarget: '#lead' },
-          { name: 'LLP Packages', description: 'Support for LLP compliance and filings.', benefits: ['Dedicated CA support', 'Timely filings'], ctaText: 'View Packages', ctaTarget: '#lead' },
-          { name: 'Private Limited Packages', description: 'Support for private limited company compliance.', benefits: ['Cost-effective', 'Dedicated CA support'], ctaText: 'View Packages', ctaTarget: '#lead' }
+          'Proprietorship Packages',
+          'Partnership Firm Packages',
+          'LLP Packages',
+          'Private Limited Packages'
         ]
       }
     },

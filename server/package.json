@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "db:init": "node src/db/init.js"
+    "db:init": "node src/db/init.js",
+    "db:check": "node src/db/diagnose.js",
+    "db:migrate-soft-delete": "node src/db/migrateSoftDelete.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

@@ -139,12 +139,14 @@ router.get('/settings/public', asyncRoute(async (_req, res) => {
   res.json(selectPublicSettings(settings));
 }));
 
-router.get('/admin/pages', authenticateToken, asyncRoute(async (_req, res) => {
-  res.json(await homepageStore.listPages());
+router.get('/admin/pages', authenticateToken, asyncRoute(async (req, res) => {
+  res.json(await homepageStore.listPages({ includeTrash: req.user?.role === 'superadmin' }));
 }));
 
 router.get('/admin/pages/slug/:slug', authenticateToken, asyncRoute(async (req, res) => {
-  const page = await homepageStore.getPageBySlug(req.params.slug);
+  const page = await homepageStore.getPageBySlug(req.params.slug, {
+    includeTrash: req.user?.role === 'superadmin'
+  });
   if (!page) return res.status(404).json({ error: 'Page not found' });
   res.json(page);
 }));
@@ -166,7 +168,7 @@ router.put('/admin/settings', authenticateToken, asyncRoute(async (req, res, nex
 }));
 router.post('/admin/media/branding', authenticateToken, uploadBrandingAsset);
 
-router.post('/admin/pages', authenticateToken, isSuperAdmin, asyncRoute(async (req, res) => {
+router.post('/admin/pages', authenticateToken, asyncRoute(async (req, res, next) => {
   try {
     const result = await homepageStore.createPage(req.body);
     res.status(201).json({ message: 'Page created successfully', ...result });
@@ -178,7 +180,7 @@ router.post('/admin/pages', authenticateToken, isSuperAdmin, asyncRoute(async (r
   }
 }));
 
-router.put('/admin/pages/:id', authenticateToken, asyncRoute(async (req, res) => {
+router.put('/admin/pages/:id', authenticateToken, asyncRoute(async (req, res, next) => {
   try {
     const page = await homepageStore.updatePage(req.params.id, req.body || {});
     if (!page) return res.status(404).json({ error: 'Page not found' });
@@ -191,7 +193,19 @@ router.put('/admin/pages/:id', authenticateToken, asyncRoute(async (req, res) =>
   }
 }));
 
-router.delete('/admin/pages/:id', authenticateToken, isSuperAdmin, asyncRoute(async (req, res) => {
+router.patch('/admin/pages/:id/archive', authenticateToken, asyncRoute(async (req, res) => {
+  const archived = await homepageStore.archivePage(req.params.id);
+  if (!archived) return res.status(404).json({ error: 'Active page not found' });
+  res.json({ message: 'Page moved to Trash.' });
+}));
+
+router.patch('/admin/pages/:id/restore', authenticateToken, isSuperAdmin, asyncRoute(async (req, res) => {
+  const restored = await homepageStore.restorePage(req.params.id);
+  if (!restored) return res.status(404).json({ error: 'Trashed page not found' });
+  res.json({ message: 'Page restored.' });
+}));
+
+router.delete('/admin/pages/:id', authenticateToken, isSuperAdmin, asyncRoute(async (req, res, next) => {
   try {
     const deleted = await homepageStore.deletePage(req.params.id);
     if (!deleted) return res.status(404).json({ error: 'Page not found' });

@@ -88,19 +88,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose, onTogg
             </button>
           </div>
 
-          {/* Quick Action Button (Super Admin Only) */}
-          {superAdmin && (
-            <div className="p-4">
-              <NavLink
-                to="/pages/builder/new"
-                onClick={() => onClose?.()}
-                className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-md shadow-red-600/20 flex items-center justify-center space-x-2 text-xs transition-all duration-200 cursor-pointer"
-              >
-                <PlusCircle className="w-4 h-4" />
-                <span>Create New Page</span>
-              </NavLink>
-            </div>
-          )}
+          <div className="p-4">
+            <NavLink
+              to="/pages/builder/new"
+              onClick={() => onClose?.()}
+              className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-md shadow-red-600/20 flex items-center justify-center space-x-2 text-xs transition-all duration-200 cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Create New Page</span>
+            </NavLink>
+          </div>
 
           {/* Navigation List */}
           <nav className="px-3 py-2 space-y-1">

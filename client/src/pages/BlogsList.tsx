@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api/client';
-import { Eye, EyeOff, PlusCircle, Search, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, PlusCircle, Search, Trash2, RotateCcw, Edit3 } from 'lucide-react';
 import { isSuperAdmin } from '../utils/auth';
 
 export const BlogsList: React.FC = () => {
@@ -11,6 +11,7 @@ export const BlogsList: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [updatingBlogId, setUpdatingBlogId] = useState<number | null>(null);
+  const [showTrash, setShowTrash] = useState(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -61,14 +62,51 @@ export const BlogsList: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!superAdmin) return;
-    if (!window.confirm('Delete this blog post?')) return;
+  const handleArchive = async (blog: any) => {
+    if (!window.confirm(`Move "${blog.title}" to Trash? Super Admin can restore or permanently delete it.`)) return;
     try {
-      await api.delete(`/admin/blogs/${id}`);
-      setBlogs(blogs.filter((b) => b.id !== id));
-    } catch (err) {
-      alert('Failed to delete blog post. Only Super Admin can permanently delete posts.');
+      await api.patch(`/admin/blogs/${blog.id}/archive`);
+      setBlogs((current) => current.filter((item) => item.id !== blog.id));
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to move blog post to Trash.');
+    }
+  };
+
+  const handleRestore = async (id: number) => {
+    try {
+      await api.patch(`/admin/blogs/${id}/restore`);
+      setBlogs((current) => current.map((blog) => blog.id === id ? { ...blog, deleted_at: null } : blog));
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to restore blog post.');
+    }
+  };
+
+  const handlePermanentDelete = async (blog: any) => {
+    if (!window.confirm(`Permanently delete "${blog.title}"? This cannot be undone.`)) return;
+    try {
+      await api.delete(`/admin/blogs/${blog.id}`);
+      setBlogs((current) => current.filter((item) => item.id !== blog.id));
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to permanently delete blog post.');
+    }
+  };
+
+  const handleEdit = async (id: number) => {
+    try {
+      const { data } = await api.get(`/admin/blogs/${id}`);
+      setEditingId(id);
+      setFormData({
+        title: data.title || '',
+        slug: data.slug || '',
+        category: data.category || 'General',
+        read_time: data.read_time || '5 mins',
+        author: data.author || '',
+        excerpt: data.excerpt || '',
+        status: data.status || 'draft'
+      });
+      setShowModal(true);
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to load blog post.');
     }
   };
 
@@ -86,8 +124,11 @@ export const BlogsList: React.FC = () => {
   };
 
   const filteredBlogs = blogs.filter((b) =>
-    b.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    b.category.toLowerCase().includes(searchTerm.toLowerCase())
+    Boolean(b.deleted_at) === showTrash &&
+    (
+      b.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      b.category.toLowerCase().includes(searchTerm.toLowerCase())
+    )
   );
 
   return (
@@ -95,10 +136,19 @@ export const BlogsList: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Blog & Tax Updates Hub</h1>
-          <p className="text-xs text-slate-500 mt-1">Publish or hide tax guides and updates. Only Super Admins can permanently delete posts.</p>
+          <p className="text-xs text-slate-500 mt-1">Admins can create, edit, publish, and move articles to Trash. Only Super Admin can restore or permanently delete.</p>
         </div>
-
-        <button
+        <div className="flex items-center gap-2">
+          {superAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowTrash((current) => !current)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Trash2 className="h-4 w-4" /> {showTrash ? 'Active Articles' : 'Trash'}
+            </button>
+          )}
+          {!showTrash && <button
           onClick={() => {
             setEditingId(null);
             setFormData({
@@ -116,7 +166,8 @@ export const BlogsList: React.FC = () => {
         >
           <PlusCircle className="w-4 h-4" />
           <span>Add New Post</span>
-        </button>
+          </button>}
+        </div>
       </div>
 
       <div className="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center space-x-3 shadow-xs">
@@ -134,7 +185,7 @@ export const BlogsList: React.FC = () => {
         {loading ? (
           <div className="text-center py-12 text-xs text-slate-500">Loading articles...</div>
         ) : filteredBlogs.length === 0 ? (
-          <div className="text-center py-12 text-xs text-slate-400">No blog posts found.</div>
+          <div className="text-center py-12 text-xs text-slate-400">          No {showTrash ? 'trashed ' : ''}blog posts found.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-700">
@@ -150,20 +201,25 @@ export const BlogsList: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {filteredBlogs.map((b) => (
                   <tr key={b.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">{b.title}</td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900">
+                      {b.title}
+                      {b.deleted_at && <span className="ml-2 text-[10px] font-semibold text-amber-700">IN TRASH</span>}
+                    </td>
                     <td className="py-3.5 px-4 font-bold text-red-600">{b.category}</td>
                     <td className="py-3.5 px-4 text-slate-500">{b.author}</td>
                     <td className="py-3.5 px-4">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                        b.status === 'published'
+                        b.deleted_at
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : b.status === 'published'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-amber-50 text-amber-700 border-amber-200'
                       }`}>
-                        {b.status === 'published' ? 'PUBLISHED' : 'HIDDEN'}
+                        {b.deleted_at ? 'TRASHED' : b.status === 'published' ? 'PUBLISHED' : 'HIDDEN'}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right space-x-2">
-                      <button
+                      {!b.deleted_at && <button
                         onClick={() => handleToggleVisibility(b)}
                         disabled={updatingBlogId === b.id}
                         aria-label={b.status === 'published' ? 'Hide blog from the website' : 'Publish blog on the website'}
@@ -171,10 +227,36 @@ export const BlogsList: React.FC = () => {
                         className="p-1 text-slate-400 hover:text-amber-700 cursor-pointer disabled:opacity-50"
                       >
                         {b.status === 'published' ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
+                      </button>}
+                      {!b.deleted_at && <button
+                        onClick={() => void handleEdit(b.id)}
+                        aria-label="Edit blog post"
+                        title="Edit article"
+                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>}
+                      {!b.deleted_at && <button
+                        onClick={() => void handleArchive(b)}
+                        aria-label="Move blog post to Trash"
+                        title="Move to Trash"
+                        className="p-1 text-slate-400 hover:text-amber-700 cursor-pointer"
+                      >
+                        <EyeOff className="w-4 h-4" />
+                      </button>}
+                      {superAdmin && b.deleted_at && (
+                        <button
+                          onClick={() => void handleRestore(b.id)}
+                          aria-label="Restore blog post"
+                          title="Restore article"
+                          className="p-1 text-slate-400 hover:text-emerald-700 cursor-pointer"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                        </button>
+                      )}
                       {superAdmin && (
                         <button
-                          onClick={() => handleDelete(b.id)}
+                          onClick={() => void handlePermanentDelete(b)}
                           aria-label="Permanently delete blog post"
                           title="Permanently delete (Super Admin only)"
                           className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
