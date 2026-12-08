@@ -36,6 +36,30 @@ interface WebsitePageTemplate {
   blocks_json: Block[];
 }
 
+const isWebsitePageTemplate = (value: unknown, expectedSlug?: string): value is WebsitePageTemplate => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const page = value as Record<string, unknown>;
+  return typeof page.title === 'string' &&
+    page.title.trim() !== '' &&
+    typeof page.slug === 'string' &&
+    page.slug.trim() !== '' &&
+    (expectedSlug === undefined || page.slug === expectedSlug) &&
+    (page.meta_title === undefined || typeof page.meta_title === 'string') &&
+    (page.meta_description === undefined || typeof page.meta_description === 'string') &&
+    Array.isArray(page.blocks_json) &&
+    page.blocks_json.length > 0 &&
+    page.blocks_json.every(
+      (block) => Boolean(block) &&
+        typeof block === 'object' &&
+        !Array.isArray(block) &&
+        typeof block.id === 'string' &&
+        typeof block.type === 'string' &&
+        Boolean(block.data) &&
+        typeof block.data === 'object' &&
+        !Array.isArray(block.data)
+    );
+};
+
 const HOMEPAGE_SECTION_TYPES: Block['type'][] = [
   'hero',
   'coreServices',
@@ -75,10 +99,12 @@ export const PageBuilder: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!isNew);
   const [recordId, setRecordId] = useState<string | number | null>(null);
+  const [hasPublishedRecord, setHasPublishedRecord] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [loadingWebsiteContent, setLoadingWebsiteContent] = useState(false);
+  const [bundledContentLoaded, setBundledContentLoaded] = useState(false);
 
   const applyWebsitePageTemplate = (page: WebsitePageTemplate, startAsDraft = false) => {
     setTitle(page.title);
@@ -201,6 +227,8 @@ export const PageBuilder: React.FC = () => {
       const response = await api.get('/admin/pages/slug/contact-us');
       const page = response.data;
       setRecordId(page.id);
+      setHasPublishedRecord(page.status === 'published');
+      setBundledContentLoaded(false);
       setTitle(page.title || 'Contact Us');
       setSlug('contact-us');
       setMetaTitle(page.meta_title || page.title || '');
@@ -210,11 +238,14 @@ export const PageBuilder: React.FC = () => {
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
+        setHasPublishedRecord(false);
         try {
-          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/contact-us');
+          const response = await api.get<unknown>('/admin/pages/templates/contact-us');
+          if (!isWebsitePageTemplate(response.data, 'contact-us')) throw new Error('The bundled Contact Us content has an invalid format.');
           applyWebsitePageTemplate(response.data, true);
+          setBundledContentLoaded(true);
         } catch (templateError: any) {
-          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website content for Contact Us.');
+          setErrorMessage(templateError.response?.data?.error || templateError.message || 'Unable to load bundled Contact Us content.');
         }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Contact Us page content.');
@@ -231,6 +262,8 @@ export const PageBuilder: React.FC = () => {
       const response = await api.get('/admin/pages/slug/homepage');
       const page = response.data;
       setRecordId(page.id);
+      setHasPublishedRecord(page.status === 'published');
+      setBundledContentLoaded(false);
       setTitle(page.title || 'Homepage');
       setSlug('homepage');
       setMetaTitle(page.meta_title || page.title || '');
@@ -244,11 +277,14 @@ export const PageBuilder: React.FC = () => {
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
+        setHasPublishedRecord(false);
         try {
-          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/homepage');
+          const response = await api.get<unknown>('/admin/pages/templates/homepage');
+          if (!isWebsitePageTemplate(response.data, 'homepage')) throw new Error('The bundled Homepage content has an invalid format.');
           applyWebsitePageTemplate(response.data, true);
+          setBundledContentLoaded(true);
         } catch (templateError: any) {
-          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website homepage content.');
+          setErrorMessage(templateError.response?.data?.error || templateError.message || 'Unable to load bundled Homepage content.');
         }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load homepage content.');
@@ -265,6 +301,8 @@ export const PageBuilder: React.FC = () => {
       const response = await api.get('/admin/pages/slug/privacy-policy');
       const page = response.data;
       setRecordId(page.id);
+      setHasPublishedRecord(page.status === 'published');
+      setBundledContentLoaded(false);
       setTitle(page.title || 'Privacy Policy');
       setSlug('privacy-policy');
       setMetaTitle(page.meta_title || page.title || '');
@@ -274,11 +312,14 @@ export const PageBuilder: React.FC = () => {
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
+        setHasPublishedRecord(false);
         try {
-          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/privacy-policy');
+          const response = await api.get<unknown>('/admin/pages/templates/privacy-policy');
+          if (!isWebsitePageTemplate(response.data, 'privacy-policy')) throw new Error('The bundled Privacy Policy content has an invalid format.');
           applyWebsitePageTemplate(response.data, true);
+          setBundledContentLoaded(true);
         } catch (templateError: any) {
-          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website Privacy Policy content.');
+          setErrorMessage(templateError.response?.data?.error || templateError.message || 'Unable to load bundled Privacy Policy content.');
         }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Privacy Policy content.');
@@ -295,6 +336,8 @@ export const PageBuilder: React.FC = () => {
       const response = await api.get('/admin/pages/slug/photos-videos');
       const page = response.data;
       setRecordId(page.id);
+      setHasPublishedRecord(page.status === 'published');
+      setBundledContentLoaded(false);
       setTitle(page.title || 'Photos & Videos');
       setSlug('photos-videos');
       setMetaTitle(page.meta_title || page.title || '');
@@ -304,11 +347,14 @@ export const PageBuilder: React.FC = () => {
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
+        setHasPublishedRecord(false);
         try {
-          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/photos-videos');
+          const response = await api.get<unknown>('/admin/pages/templates/photos-videos');
+          if (!isWebsitePageTemplate(response.data, 'photos-videos')) throw new Error('The bundled Photos & Videos content has an invalid format.');
           applyWebsitePageTemplate(response.data, true);
+          setBundledContentLoaded(true);
         } catch (templateError: any) {
-          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website gallery content.');
+          setErrorMessage(templateError.response?.data?.error || templateError.message || 'Unable to load bundled Photos & Videos content.');
         }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Photos & Videos content.');
@@ -325,6 +371,8 @@ export const PageBuilder: React.FC = () => {
       const response = await api.get('/admin/pages/slug/consultation');
       const page = response.data;
       setRecordId(page.id);
+      setHasPublishedRecord(page.status === 'published');
+      setBundledContentLoaded(false);
       setTitle(page.title || 'Consultation');
       setSlug('consultation');
       setMetaTitle(page.meta_title || page.title || '');
@@ -334,11 +382,14 @@ export const PageBuilder: React.FC = () => {
     } catch (error: any) {
       if (error.response?.status === 404) {
         setRecordId(null);
+        setHasPublishedRecord(false);
         try {
-          const response = await api.get<WebsitePageTemplate>('/admin/pages/templates/consultation');
+          const response = await api.get<unknown>('/admin/pages/templates/consultation');
+          if (!isWebsitePageTemplate(response.data, 'consultation')) throw new Error('The bundled Consultation content has an invalid format.');
           applyWebsitePageTemplate(response.data, true);
+          setBundledContentLoaded(true);
         } catch (templateError: any) {
-          setErrorMessage(templateError.response?.data?.error || 'Unable to load current Website Consultation content.');
+          setErrorMessage(templateError.response?.data?.error || templateError.message || 'Unable to load bundled Consultation content.');
         }
       } else {
         setErrorMessage(error.response?.data?.error || 'Unable to load Consultation page content.');
@@ -551,24 +602,40 @@ export const PageBuilder: React.FC = () => {
               : null;
     if (!templateSlug) return;
     if (!window.confirm(
-      'Load the Website’s current bundled content into this editor? This replaces the values currently shown in the form only. The saved CMS content stays unchanged until you click Save.'
+      'Load the bundled sample content into this editor? This changes the form only and makes no database request. Saving over an existing published page is blocked because separate draft storage is not configured.'
     )) return;
 
     setLoadingWebsiteContent(true);
     setErrorMessage('');
     setSaveMessage('');
     try {
-      const response = await api.get<WebsitePageTemplate>(`/admin/pages/templates/${templateSlug}`);
+      const response = await api.get<unknown>(`/admin/pages/templates/${templateSlug}`);
+      if (!isWebsitePageTemplate(response.data, templateSlug)) {
+        throw new Error('The bundled page content has an invalid format.');
+      }
       applyWebsitePageTemplate(response.data);
-      setSaveMessage('Website content loaded into the editor. It is not saved until you click Save.');
+      setBundledContentLoaded(true);
+      setSaveMessage(hasPublishedRecord
+        ? 'Bundled sample content loaded in the editor only. Saving it over this published page is blocked until separate draft storage is available.'
+        : 'Bundled sample content loaded into the editor only. Nothing has been saved.');
     } catch (error: any) {
-      setErrorMessage(error.response?.data?.error || 'Unable to load current Website content.');
+      setErrorMessage(error.response?.data?.error || error.message || 'Unable to load bundled page content.');
     } finally {
       setLoadingWebsiteContent(false);
     }
   };
 
   const handleSave = async () => {
+    if (isDedicatedCmsPage && hasPublishedRecord && bundledContentLoaded) {
+      setErrorMessage('This published page cannot be replaced with bundled content without separate draft storage.');
+      setSaveMessage('');
+      return;
+    }
+    if (isDedicatedCmsPage && hasPublishedRecord && status === 'draft') {
+      setErrorMessage('Cannot save a draft over a published page without separate draft storage.');
+      setSaveMessage('');
+      return;
+    }
     if (!title || !slug) {
       setErrorMessage('Please fill in Page Title and URL Slug.');
       return;
@@ -672,6 +739,10 @@ export const PageBuilder: React.FC = () => {
         alert('Page saved successfully!');
         navigate('/pages');
       }
+      if (isDedicatedCmsPage) {
+        setHasPublishedRecord(status === 'published');
+        setBundledContentLoaded(false);
+      }
     } catch (err: any) {
       setErrorMessage(err.response?.data?.error || 'Failed to save page.');
     } finally {
@@ -719,7 +790,7 @@ export const PageBuilder: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Eye className="h-4 w-4" />
-              {previewMode ? 'Back to Editor' : 'Preview Changes'}
+              {previewMode ? 'Back to Editor' : status === 'draft' ? 'Preview Draft' : 'Preview Changes'}
             </button>
           )}
           <select
@@ -728,7 +799,7 @@ export const PageBuilder: React.FC = () => {
             className="bg-white border border-slate-200 text-xs font-semibold text-slate-800 px-3 py-2.5 rounded-xl outline-none shadow-xs"
           >
             <option value="published">Published — visible on Website</option>
-            <option value="draft">Draft — hidden; Website fallback shown</option>
+            <option value="draft">Draft — hidden; separate storage unavailable for published pages</option>
           </select>
 
           <button
@@ -737,14 +808,18 @@ export const PageBuilder: React.FC = () => {
             className="bg-red-600 hover:bg-red-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-red-600/20 flex items-center space-x-2 text-xs transition-all cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : isDedicatedCmsPage ? status === 'published' ? 'Save & Publish' : 'Save Draft' : 'Save & Publish Page'}</span>
+            <span>{saving ? 'Saving...' : isDedicatedCmsPage
+              ? status === 'published'
+                ? bundledContentLoaded && hasPublishedRecord ? 'Save blocked' : 'Save & Publish'
+                : hasPublishedRecord ? 'Draft save unavailable' : 'Save Draft'
+              : 'Save & Publish Page'}</span>
           </button>
         </div>
       </div>
 
       {isDedicatedCmsPage && (
         <p className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-relaxed text-blue-900">
-          Published pages use CMS content. Saving as Draft keeps the CMS content in Admin and lets the Website show its bundled fallback. Loading Website Content changes this editor only; use Save to store or publish it.
+          Published content stays in the existing page record. Preview uses the editor state only. Because separate draft storage is not configured, saving a draft over a published page or saving loaded bundled content over it is blocked; valid published edits can still be saved explicitly.
         </p>
       )}
 

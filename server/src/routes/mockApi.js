@@ -4,9 +4,11 @@ import { authenticateToken } from '../middleware/auth.js';
 import { isValidEmail, isValidNewPassword, normalizeEmail } from '../auth/passwordPolicy.js';
 import { PUBLIC_BRANDING_SETTING_KEYS } from '../settings/brandingPolicy.js';
 import { uploadBrandingAsset } from '../controllers/brandingController.js';
+import { getWebsitePageTemplate } from '../controllers/pageTemplatesController.js';
 import { mockAuthStore } from '../mock/mockAuthStore.js';
 import {
   HomepageValidationError,
+  PublishedPageDraftConflictError,
   homepageStore,
   normalizeContactPage,
   normalizeHomepage,
@@ -20,6 +22,13 @@ const router = Router();
 const isSuperAdmin = (req, res, next) => {
   if (req.user?.role !== 'superadmin') {
     return res.status(403).json({ error: 'Permission denied: Only Super Admin can perform this action.' });
+  }
+  next();
+};
+
+const isAdmin = (req, res, next) => {
+  if (!['admin', 'superadmin'].includes(req.user?.role)) {
+    return res.status(403).json({ error: 'Permission denied' });
   }
   next();
 };
@@ -143,7 +152,9 @@ router.get('/admin/pages', authenticateToken, asyncRoute(async (req, res) => {
   res.json(await homepageStore.listPages({ includeTrash: req.user?.role === 'superadmin' }));
 }));
 
-router.get('/admin/pages/slug/:slug', authenticateToken, asyncRoute(async (req, res) => {
+router.get('/admin/pages/templates/:slug', authenticateToken, getWebsitePageTemplate);
+
+router.get('/admin/pages/slug/:slug', authenticateToken, isAdmin, asyncRoute(async (req, res) => {
   const page = await homepageStore.getPageBySlug(req.params.slug, {
     includeTrash: req.user?.role === 'superadmin'
   });
@@ -186,6 +197,9 @@ router.put('/admin/pages/:id', authenticateToken, asyncRoute(async (req, res, ne
     if (!page) return res.status(404).json({ error: 'Page not found' });
     res.json({ message: 'Page updated successfully' });
   } catch (error) {
+    if (error instanceof PublishedPageDraftConflictError) {
+      return res.status(409).json({ error: error.message });
+    }
     if (error instanceof HomepageValidationError) {
       return res.status(400).json({ error: error.message });
     }

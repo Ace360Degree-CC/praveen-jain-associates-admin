@@ -33,6 +33,7 @@ const DEFAULT_DATA_FILE = resolve(
 );
 
 export class HomepageValidationError extends Error {}
+export class PublishedPageDraftConflictError extends Error {}
 
 const invalidInput = (message) => new HomepageValidationError(message);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -1006,6 +1007,13 @@ export const createHomepageStore = ({ dataFilePath = DEFAULT_DATA_FILE } = {}) =
     if (index < 0) return null;
     const previous = store.pages[index];
     if (previous.deleted_at) return null;
+    if (['homepage', 'contact-us', 'privacy-policy', 'photos-videos', 'consultation'].includes(previous.slug) &&
+      previous.status === 'published' &&
+      input.status !== 'published') {
+      throw new PublishedPageDraftConflictError(
+        'Published page updates require an explicit publish or separate draft storage.'
+      );
+    }
     if (previous.slug === 'homepage' && input.slug !== undefined && input.slug !== 'homepage') {
       throw new Error('The reserved homepage slug cannot be changed.');
     }

@@ -1,6 +1,7 @@
 import express from 'express';
 import { login, getMe, updateProfile } from '../controllers/authController.js';
-import { getAllPages, getPageBySlug, createPage, updatePage, deletePage, archivePage, restorePage } from '../controllers/pagesController.js';
+import { getAllPages, getPageBySlug, getAdminPageBySlug, createPage, updatePage, deletePage, archivePage, restorePage } from '../controllers/pagesController.js';
+import { getWebsitePageTemplate } from '../controllers/pageTemplatesController.js';
 import { submitEnquiry, getAllEnquiries, updateEnquiryStatus, deleteEnquiry } from '../controllers/enquiriesController.js';
 import { getAllBlogs, getAdminBlogById, getPublicBlogs, getBlogBySlug, createBlog, updateBlog, deleteBlog, archiveBlog, restoreBlog } from '../controllers/blogsController.js';
 import { getNavigation, updateNavigation } from '../controllers/navigationController.js';
@@ -30,6 +31,8 @@ router.get('/settings/public', getPublicSettings);
 
 // Page Builder CRUD
 router.get('/admin/pages', authenticateToken, getAllPages);
+router.get('/admin/pages/templates/:slug', authenticateToken, getWebsitePageTemplate);
+router.get('/admin/pages/slug/:slug', authenticateToken, getAdminPageBySlug);
 router.post('/admin/pages', authenticateToken, createPage);
 router.put('/admin/pages/:id', authenticateToken, updatePage);
 router.patch('/admin/pages/:id/archive', authenticateToken, archivePage);

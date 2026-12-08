@@ -93,6 +93,10 @@ export const getPageBySlug = async (req, res) => {
 
 export const getAdminPageBySlug = async (req, res) => {
   try {
+    if (!['admin', 'superadmin'].includes(req.user?.role)) {
+      return res.status(403).json({ error: 'Permission denied' });
+    }
+
     const { slug } = req.params;
     const [pages] = await pool.query(
       `SELECT * FROM pages
@@ -107,6 +111,13 @@ export const getAdminPageBySlug = async (req, res) => {
     if (typeof page.blocks_json === 'string') {
       try {
         page.blocks_json = JSON.parse(page.blocks_json);
+      } catch {
+        return res.status(500).json({ error: 'Page content is invalid' });
+      }
+    }
+    if (page.slug === 'homepage') {
+      try {
+        return res.json(normalizeHomepage(page, { requirePublishable: page.status === 'published' }));
       } catch {
         return res.status(500).json({ error: 'Page content is invalid' });
       }
@@ -267,6 +278,13 @@ export const updatePage = async (req, res) => {
     );
     if (existing.length === 0) {
       return res.status(404).json({ error: 'Page not found' });
+    }
+    if (['homepage', 'contact-us', 'privacy-policy', 'photos-videos', 'consultation'].includes(existing[0].slug) &&
+      status !== 'published' &&
+      existing[0].status === 'published') {
+      return res.status(409).json({
+        error: 'Published page updates require an explicit publish or separate draft storage.'
+      });
     }
     if (existing[0].slug === 'homepage' && req.body.slug !== undefined && req.body.slug !== 'homepage') {
       return res.status(400).json({ error: 'The reserved homepage slug cannot be changed.' });

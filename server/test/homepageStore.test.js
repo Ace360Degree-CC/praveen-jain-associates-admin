@@ -10,6 +10,7 @@ import { createSamplePhotosVideos } from '../src/mock/photosVideosSample.js';
 import { createSampleConsultationPage } from '../src/mock/consultationPageSample.js';
 import { selectPublicSettings } from '../src/routes/mockApi.js';
 import {
+  PublishedPageDraftConflictError,
   createHomepageStore,
   formatOfficeAddress,
   normalizeContactPage,
@@ -46,7 +47,7 @@ test('homepage mock store persists updates and reset preserves other pages', asy
       ? { ...block, data: { ...block.data, heading: 'Updated local heading' } }
       : block
   );
-  await store.updatePage(homepage.id, { blocks: updatedBlocks });
+  await store.updatePage(homepage.id, { status: 'published', blocks: updatedBlocks });
 
   const restartedStore = createHomepageStore({ dataFilePath });
   await restartedStore.initialize();
@@ -243,6 +244,32 @@ test('homepage validation rejects unsafe URLs and incomplete published content',
   const incomplete = structuredClone(sample);
   incomplete.blocks_json[0].data.heading = '';
   assert.throws(() => normalizeHomepage(incomplete, { requirePublishable: true }), /missing required content/);
+});
+
+test('local mock store rejects draft saves over a published dedicated page', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'pjaa-published-draft-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const store = createHomepageStore({ dataFilePath: join(directory, 'cms-data.json') });
+  await store.initialize();
+
+  const before = await store.getPageBySlug('homepage');
+  const updatedBlocks = before.blocks_json.map((block) => ({
+    ...block,
+    data: { ...block.data, heading: 'Draft must not replace published content' }
+  }));
+  for (const input of [
+    { status: 'draft', blocks: updatedBlocks },
+    { blocks: updatedBlocks }
+  ]) {
+    await assert.rejects(
+      store.updatePage(before.id, input),
+      PublishedPageDraftConflictError
+    );
+  }
+
+  const after = await store.getPageBySlug('homepage');
+  assert.equal(after.status, 'published');
+  assert.equal(after.blocks_json[0].data.heading, before.blocks_json[0].data.heading);
 });
 
 test('Contact Us validation requires publishable copy and safe Google Maps URLs', () => {
